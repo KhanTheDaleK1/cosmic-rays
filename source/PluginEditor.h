@@ -150,7 +150,6 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> algoAttach, looperModeAttach, windowTypeAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> quantizeAttach, reverseAttach, freezeAttach, looperRecAttach, looperOdubAttach, killDryAttach, trailsAttach;
 
-    bool isShiftPressed = false;
     bool isFineMode = false;
     void updateLabels();
 
@@ -161,8 +160,6 @@ private:
     // Tap Tempo State
     juce::Array<double> tapTimes;
     void handleTap();
-
-    bool ledOn = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CosmicRaysAudioProcessorEditor)
 };

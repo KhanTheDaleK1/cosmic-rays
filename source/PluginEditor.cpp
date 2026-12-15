@@ -74,8 +74,8 @@ juce::Font CustomLookAndFeel::getTextButtonFont (juce::TextButton&, int) {
     return juce::FontOptions ("Courier", 12.0f, juce::Font::bold);
 }
 
-void CustomLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour& backgroundColour,
-                                           bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
+void CustomLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour&,
+                                           bool, bool shouldDrawButtonAsDown)
 {
     auto bounds = button.getLocalBounds().toFloat();
     auto isDown = shouldDrawButtonAsDown || button.getToggleState();
@@ -127,7 +127,7 @@ void CustomLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b
 }
 
 void CustomLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
-                                       bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
+                                       bool, bool)
 {
     auto bounds = button.getLocalBounds().toFloat();
     auto fontSize = juce::jmin (13.0f, bounds.getHeight() * 0.6f);
@@ -299,7 +299,8 @@ void UpdateOverlayComponent::run() {
     juce::URL url(downloadUrl);
     juce::File tempFile = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(url.getFileName());
 
-    std::unique_ptr<juce::InputStream> stream(url.createInputStream(false, nullptr, nullptr, {}, 10000, nullptr));
+    std::unique_ptr<juce::InputStream> stream(url.createInputStream(juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress)
+                                                                                                      .withConnectionTimeoutMs(10000)));
     if (stream != nullptr) {
         juce::FileOutputStream out(tempFile);
         out.setPosition(0);

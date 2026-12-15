@@ -99,9 +99,9 @@ double CosmicRaysAudioProcessor::getTailLengthSeconds() const { return 0.0; }
 
 int CosmicRaysAudioProcessor::getNumPrograms() { return 1; }
 int CosmicRaysAudioProcessor::getCurrentProgram() { return 0; }
-void CosmicRaysAudioProcessor::setCurrentProgram (int index) {}
-const juce::String CosmicRaysAudioProcessor::getProgramName (int index) { return {}; }
-void CosmicRaysAudioProcessor::changeProgramName (int index, const juce::String& newName) {}
+void CosmicRaysAudioProcessor::setCurrentProgram (int) {}
+const juce::String CosmicRaysAudioProcessor::getProgramName (int) { return {}; }
+void CosmicRaysAudioProcessor::changeProgramName (int, const juce::String&) {}
 
 void CosmicRaysAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock) {
     loadMeasurer.reset(sampleRate, samplesPerBlock);
@@ -134,7 +134,7 @@ bool CosmicRaysAudioProcessor::isBusesLayoutSupported (const BusesLayout& layout
 }
 #endif
 
-void CosmicRaysAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+void CosmicRaysAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::AudioProcessLoadMeasurer::ScopedTimer timer (loadMeasurer);
     juce::ScopedNoDenormals noDenormals;
