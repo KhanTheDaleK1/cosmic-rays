@@ -55,6 +55,28 @@ juce_add_plugin(CosmicRays
 target_sources(CosmicRays PRIVATE ${PLUGIN_SOURCES})
 target_include_directories(CosmicRays PRIVATE source)
 
+# --- Unit Tests Executable ---
+enable_testing()
+add_executable(GranularEngineTests 
+    source/GranularEngineTests.cpp 
+    source/GranularEngine.cpp
+    source/PluginProcessor.cpp
+    source/PluginEditor.cpp
+)
+target_include_directories(GranularEngineTests PRIVATE source)
+target_link_libraries(GranularEngineTests PRIVATE
+    CosmicRaysData
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_gui_extra
+    juce::juce_gui_basics
+    juce::juce_graphics
+    juce::juce_events
+    juce::juce_core
+    juce::juce_dsp
+)
+add_test(NAME GranularEngineTests COMMAND GranularEngineTests)
+
 target_link_libraries(CosmicRays PRIVATE
     CosmicRaysData
     juce::juce_audio_utils juce::juce_audio_processors
