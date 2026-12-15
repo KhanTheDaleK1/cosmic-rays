@@ -1,6 +1,6 @@
 # Cosmic Rays
 
-**Official Website:** [beechem.site/cosmic-rays](https://beechem.site/cosmic-rays) | **Gumroad:** [Cosmic-Rays Beta](https://verygoodideas.gumroad.com/l/Cosmic-Rays)
+**Official Website:** [cosmic.audio](https://cosmic.audio) | **Gumroad:** [Cosmic-Rays Beta](https://verygoodideas.gumroad.com/l/Cosmic-Rays)
 
 Cosmic Rays is a professional-grade granular processor for macOS, Linux, and Windows, inspired by boutique hardware granular synthesis. It utilizes advanced kinematic motion models and a dedicated global modulation engine to create lush, nostalgic, and evolving sonic textures.
 

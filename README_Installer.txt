@@ -1,7 +1,7 @@
 COSMIC RAYS - Professional Granular Audio Processor
 ==============================================
 Developed by Very Good
-Official Website: https://beechem.site/cosmic-rays
+Official Website: https://cosmic.audio
 
 Cosmic Rays is a professional-grade granular processor inspired by boutique 
 hardware granular synthesis. It utilizes advanced kinematic motion models and 
