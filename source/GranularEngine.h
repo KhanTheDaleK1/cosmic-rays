@@ -105,19 +105,14 @@ private:
     // --- State Indices ---
     int writeIdx = 0;
     int holdWriteIdx = 0;
-    //int mdlWriteIdx = 0;
     int preparedChannels = 2;
-    int loopWritePos = 0, loopReadPos = 0, loopLength = 0;
+    // int loopWritePos = 0, loopReadPos = 0, loopLength = 0;
     
     // --- Physics & LFO State ---
     float mdlPhase = 0.0f, mdlPhase2 = 0.0f, mdlPhase3 = 0.0f;
     float grainClock = 0.0f;
     int stepCount = 0;
-    bool glideFlip = false;
-    bool holdLocked = false;
-    bool isOverdubbing = false;
-    
-    // --- DSP Components ---
+    // bool holdLocked = false;
     juce::dsp::ProcessorChain<juce::dsp::LadderFilter<float>, juce::dsp::Reverb, juce::dsp::Chorus<float>> fxChain;
     juce::dsp::LadderFilterMode currentFilterMode;
     std::vector<std::unique_ptr<juce::dsp::DelayLine<float>>> diffusers;
@@ -131,12 +126,10 @@ private:
     float envFollower = 0.0f;
     float outputFollower = 0.0f;
     bool transientDetected = false;
-    float noiseMod = 0.0f, noiseTarget = 0.0f;
+    // float noiseMod = 0.0f, noiseTarget = 0.0f;
     float currentActiveGrainCount = 0.0f;
     float interruptGate = 1.0f;
     int interruptTimer = 0;
-    float sampleAccumulator = 0.0f;
-    float sampleRateReducer = 0.0f;
 
     // --- Parameter Smoothing ---
     juce::LinearSmoothedValue<float> smoothActivity, smoothTime, smoothShape, smoothRepeats, 
@@ -148,8 +141,6 @@ private:
                                      smoothStereoWidth;
 
     // --- DC Offset Prevention ---
-    float dcBlockerX_L = 0.0f, dcBlockerY_L = 0.0f;
-    float dcBlockerX_R = 0.0f, dcBlockerY_R = 0.0f;
     
     struct FilterState { float x1 = 0, y1 = 0; };
     std::vector<std::vector<FilterState>> grainFilters;
@@ -183,6 +174,11 @@ private:
     std::atomic<float>* pLooperRev = nullptr;
     std::atomic<float>* pLooperWindowType = nullptr;
     std::atomic<float>* pStereoWidth = nullptr;
+    std::atomic<float>* pSnap = nullptr;
+    std::atomic<float>* pLoopFade = nullptr;
+    // std::atomic<float>* pPitchDrift = nullptr;
+    // std::atomic<float>* pSnapStrength = nullptr;
+
 
     juce::AudioBuffer<float> wetBuffer;
     

@@ -30,7 +30,6 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     stepCount = 0;
     envFollower = 0.0f;
     transientDetected = false;
-    holdLocked = false;
 
     // Cache Parameter Pointers (Audio Thread Safe)
     pActivity = apvts.getRawParameterValue("ACTIVITY");
@@ -57,6 +56,8 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     pLooperRev = apvts.getRawParameterValue("LOOPER_REV");
     pLooperWindowType = apvts.getRawParameterValue("WINDOW_TYPE");
     pStereoWidth = apvts.getRawParameterValue("STEREO_WIDTH");
+    pSnap = apvts.getRawParameterValue("SNAP_STRENGTH");
+    pLoopFade = apvts.getRawParameterValue("LOOP_FADE");
 
     juce::dsp::ProcessSpec spec{ sampleRate, (juce::uint32)samplesPerBlock, (juce::uint32)numChannels };
 
@@ -108,7 +109,8 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     snap(smoothModRate, pModRate->load());
     snap(smoothModDepth, pModDepth->load());
     snap(smoothStereoWidth, pStereoWidth != nullptr ? pStereoWidth->load() : 1.0f);
-    smoothLoopFade.setCurrentAndTargetValue(1.0f);
+    snap(smoothSnap, pSnap != nullptr ? pSnap->load() : 0.5f);
+    snap(smoothLoopFade, pLoopFade != nullptr ? pLoopFade->load() : 1.0f);
 
     visualizerState.scopeBuffer.assign(512, 0.0f);
     visualizerState.scopeWriteIdx = 0;

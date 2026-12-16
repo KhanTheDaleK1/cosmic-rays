@@ -67,7 +67,7 @@ public:
     double getCPUUsage() { return loadMeasurer.getLoadAsPercentage(); }
 
 private:
-    juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     
     GranularEngine granularEngine;
 
