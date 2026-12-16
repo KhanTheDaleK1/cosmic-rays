@@ -56,6 +56,7 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     pLooperQuant = apvts.getRawParameterValue("LOOPER_QUANT");
     pLooperRev = apvts.getRawParameterValue("LOOPER_REV");
     pLooperWindowType = apvts.getRawParameterValue("WINDOW_TYPE");
+    pStereoWidth = apvts.getRawParameterValue("STEREO_WIDTH");
 
     juce::dsp::ProcessSpec spec{ sampleRate, (juce::uint32)samplesPerBlock, (juce::uint32)numChannels };
 
@@ -83,7 +84,7 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     fxChain.get<0>().setMode(currentFilterMode);
     fxChain.get<2>().setMix(0.0f); 
 
-    for (auto* s : {&smoothActivity, &smoothTime, &smoothShape, &smoothRepeats, &smoothFilter, &smoothSpace, &smoothMix, &smoothGain, &smoothLoopLevel, &smoothDrift, &smoothSnap, &smoothMasterWetVol, &smoothLoopFade, &smoothSpray, &smoothSpread, &smoothEnvFollower, &smoothPitchJitter, &smoothRevProb, &smoothModRate, &smoothModDepth}) {
+    for (auto* s : {&smoothActivity, &smoothTime, &smoothShape, &smoothRepeats, &smoothFilter, &smoothSpace, &smoothMix, &smoothGain, &smoothLoopLevel, &smoothDrift, &smoothSnap, &smoothMasterWetVol, &smoothLoopFade, &smoothSpray, &smoothSpread, &smoothEnvFollower, &smoothPitchJitter, &smoothRevProb, &smoothModRate, &smoothModDepth, &smoothStereoWidth}) {
         s->reset(sampleRate, 0.05);
     }
     smoothEnvFollower.reset(sampleRate, 0.01);
@@ -106,7 +107,12 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     snap(smoothRevProb, pRevProb->load());
     snap(smoothModRate, pModRate->load());
     snap(smoothModDepth, pModDepth->load());
+    snap(smoothStereoWidth, pStereoWidth != nullptr ? pStereoWidth->load() : 1.0f);
     smoothLoopFade.setCurrentAndTargetValue(1.0f);
+
+    visualizerState.scopeBuffer.assign(512, 0.0f);
+    visualizerState.scopeWriteIdx = 0;
+    visualizerState.stereoWidth = 1.0f;
 
     grainFilters.assign(MAX_GRAINS, std::vector<FilterState>(numChannels));
     currentActiveGrainCount = 0.0f; interruptGate = 1.0f; interruptTimer = 0;
@@ -416,6 +422,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     const float revProbVal = pRevProb->load();
     const float modRateVal_raw = pModRate->load();
     const float modDepthVal_raw = pModDepth->load();
+    const float stereoWidthVal_raw = pStereoWidth != nullptr ? pStereoWidth->load() : 1.0f;
     const int algo = (int)pAlgo->load();
     const bool freeze = pFreeze->load() > 0.5f;
 
@@ -435,6 +442,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     smoothRevProb.setTargetValue(revProbVal);
     smoothModRate.setTargetValue(modRateVal_raw);
     smoothModDepth.setTargetValue(modDepthVal_raw);
+    smoothStereoWidth.setTargetValue(stereoWidthVal_raw);
 
     const GrainParams gp{
         pLooperRev->load() > 0.5f,
@@ -466,8 +474,10 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         const float revProbS = smoothRevProb.getNextValue();
         const float modRateVal = smoothModRate.getNextValue();
         const float modDepthVal = smoothModDepth.getNextValue();
+        const float stereoWidthVal = smoothStereoWidth.getNextValue();
         const GrainParams gpS{ gp.globalRev, gp.globalQuant, repeatsS, sprayS,
-                               spreadS, jitterS, revProbS, gp.globalWin };
+                                spreadS, jitterS, revProbS, gp.globalWin };
+
         
         float primaryRate = 0.01f + modRateVal * 1.99f;
         mdlPhase += (juce::MathConstants<float>::twoPi * primaryRate) / fs;
@@ -543,6 +553,15 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         normL *= densityProtection; normR *= densityProtection;
 
         int activeChannels = std::min(numChannels, preparedChannels);
+        
+        // Apply Stereo Width Modulation (Mid/Side processing) if stereo
+        if (activeChannels >= 2) {
+            float mid = (currentSampleL + currentSampleR) * 0.5f;
+            float side = (currentSampleL - currentSampleR) * 0.5f * stereoWidthVal;
+            currentSampleL = mid + side;
+            currentSampleR = mid - side;
+        }
+
         for (int ch = 0; ch < activeChannels; ++ch) {
             float dryInput = buffer.getSample(ch, i);
             float normalizedWet = (ch == 0 ? currentSampleL * normL : currentSampleR * normR);
@@ -554,7 +573,14 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             float wet = mdlDelay.popSample(ch);
             if (!std::isfinite(wet)) wet = 0.0f;
             
-            buffer.setSample(ch, i, (dryInput * (1.0f - mixS) + (wet * masterWetS) * mixS) * gainS);
+            float finalSample = (dryInput * (1.0f - mixS) + (wet * masterWetS) * mixS) * gainS;
+            buffer.setSample(ch, i, finalSample);
+
+            // Feed scope buffer with channel 0 output for real-time grain visualizer / scope
+            if (ch == 0 && !visualizerState.scopeBuffer.empty()) {
+                visualizerState.scopeBuffer[visualizerState.scopeWriteIdx] = finalSample;
+                visualizerState.scopeWriteIdx = (visualizerState.scopeWriteIdx + 1) % (int)visualizerState.scopeBuffer.size();
+            }
             
             if (!freeze) {
                 float fb = wet * repeatsS * 0.98f; 
@@ -569,6 +595,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         }
     }
 
+    visualizerState.stereoWidth = stereoWidthVal_raw;
     float alphaCount = activeGrainsThisBlock > currentActiveGrainCount ? 0.1f : 0.005f; 
     currentActiveGrainCount = alphaCount * (float)activeGrainsThisBlock + (1.0f - alphaCount) * currentActiveGrainCount;
     

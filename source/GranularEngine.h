@@ -57,6 +57,14 @@ public:
      */
     void processBlock(juce::AudioBuffer<float>& buffer, juce::AudioProcessorValueTreeState& apvts);
 
+    // Visualizer API
+    struct VisualizerState {
+        std::vector<float> scopeBuffer;
+        int scopeWriteIdx = 0;
+        float stereoWidth = 1.0f;
+    };
+    const VisualizerState& getVisualizerState() const { return visualizerState; }
+
     // Getters for Visualizers
     const std::vector<Grain>& getGrains() const { return grains; }
     float getActiveGrainCount() const { return currentActiveGrainCount; }
@@ -136,7 +144,8 @@ private:
                                      smoothLoopLevel, smoothDrift, smoothSnap, 
                                      smoothMasterWetVol, smoothLoopFade, smoothSpray, 
                                      smoothSpread, smoothEnvFollower, smoothPitchJitter, 
-                                     smoothRevProb, smoothModRate, smoothModDepth;
+                                     smoothRevProb, smoothModRate, smoothModDepth,
+                                     smoothStereoWidth;
 
     // --- DC Offset Prevention ---
     float dcBlockerX_L = 0.0f, dcBlockerY_L = 0.0f;
@@ -173,10 +182,12 @@ private:
     std::atomic<float>* pLooperQuant = nullptr;
     std::atomic<float>* pLooperRev = nullptr;
     std::atomic<float>* pLooperWindowType = nullptr;
+    std::atomic<float>* pStereoWidth = nullptr;
 
     juce::AudioBuffer<float> wetBuffer;
     
     Helpers helpers;
     int recordedSamples = 0;
     BufferReaders bufferReaders;
+    VisualizerState visualizerState;
 };
