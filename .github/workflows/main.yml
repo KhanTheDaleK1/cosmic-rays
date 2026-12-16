@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      version_override:
+        description: 'Optional fixed version string (dd.mm.yyyy-tttt). Leave blank to auto-generate.'
+        required: false
+        type: string
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -38,20 +43,23 @@ jobs:
       # so rely on the runner's system python3 instead of installing one.
       - name: Generate Version
         id: versioning
+        env:
+          VERSION_OVERRIDE: ${{ inputs.version_override }}
         run: |
-          python3 cmake/generate_version.py
+          if [ -n "$VERSION_OVERRIDE" ]; then
+            python3 cmake/generate_version.py source/Version.h "$VERSION_OVERRIDE"
+          else
+            python3 cmake/generate_version.py
+          fi
           VERSION=$(cat version.txt)
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Generated Master Version: $VERSION"
 
-      - name: Upload Version Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: version-metadata
-          path: |
-            version.txt
-            source/Version.h
-          retention-days: 1
+      # The master version is handed to downstream jobs via job outputs
+      # (needs.setup.outputs.project_version) instead of upload-artifact:
+      # the repo's artifact storage quota is exhausted, which made
+      # upload-artifact fail the whole run ("Artifact storage quota has
+      # been hit"). Outputs are free and require no storage.
 
   # 2. BUILD JOB: Compile on all platforms using the master version
   build_and_package:
@@ -78,11 +86,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Download Version Metadata
-        uses: actions/download-artifact@v4
-        with:
-          name: version-metadata
 
       - name: Sync Master Version
         env:
