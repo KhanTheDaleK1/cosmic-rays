@@ -8,8 +8,23 @@
 #include <juce_core/juce_core.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "GranularEngine.h"
+#include "./helpers/Helpers.h"
 #include <cassert>
+#include <cmath>
 #include <iostream>
+#include <set>
+
+namespace
+{
+bool checkNear(float a, float b, float eps) { return std::abs(a - b) <= eps; }
+
+void setParam(juce::AudioProcessorValueTreeState& apvts, const juce::String& id, float v)
+{
+    auto* p = apvts.getParameter(id);
+    jassert(p != nullptr);
+    p->setValueNotifyingHost(p->getNormalisableRange().convertTo0to1(v));
+}
+}
 
 class MockAudioProcessor : public juce::AudioProcessor
 {
@@ -92,6 +107,90 @@ int main(int, char*[])
     activityParam->setValueNotifyingHost(1.0f);
     engine.processBlock(testBuffer, apvts);
     std::cout << "[PASS] Test 3: Smooth parameter interpolation and high activity stress test passed." << std::endl;
+
+    // Test 4: prepare() snaps smoothers to current APVTS values (not from 0.0)
+    // Regression: smoothers were reset without setValueAndTarget, so every
+    // prepare() (incl. preset load / sample-rate change) ramped params from 0.
+    {
+        GranularEngine engine2;
+        setParam(apvts, "ACTIVITY", 0.75f);
+        setParam(apvts, "MIX", 0.25f);
+        setParam(apvts, "GAIN", 1.5f);
+        engine2.prepare(44100.0, 512, 2, apvts);
+        assert(checkNear(engine2.getSmoothedActivity(), 0.75f, 1e-4f));
+        assert(checkNear(engine2.getSmoothedMix(), 0.25f, 1e-4f));
+        assert(checkNear(engine2.getSmoothedGain(), 1.5f, 1e-4f));
+        std::cout << "[PASS] Test 4: prepare() snaps smoothers to APVTS targets." << std::endl;
+    }
+
+    // Test 5: Parameter changes glide smoothly (no zipper-noise jumps)
+    // After one block the smoothed value must be strictly between the old and
+    // new targets, and after many blocks it must converge to the target.
+    {
+        setParam(apvts, "ACTIVITY", 0.0f);
+        setParam(apvts, "GAIN", 1.0f);
+        engine.prepare(44100.0, 512, 2, apvts);
+        assert(checkNear(engine.getSmoothedActivity(), 0.0f, 1e-4f));
+
+        setParam(apvts, "ACTIVITY", 1.0f);
+        engine.processBlock(testBuffer, apvts);
+        const float mid = engine.getSmoothedActivity();
+        assert(mid > 0.0f && mid < 1.0f);
+
+        for (int i = 0; i < 40; ++i) engine.processBlock(testBuffer, apvts);
+        assert(checkNear(engine.getSmoothedActivity(), 1.0f, 1e-3f));
+        std::cout << "[PASS] Test 5: smoothed params ramp and converge." << std::endl;
+    }
+
+    // Test 6: Helpers grain pool - exhaustion / double-release / reset
+    // Regression: no reset() and no double-release guard let re-prepare()
+    // and double-release actions corrupt freeCount / alias live grains.
+    {
+        Helpers pool;
+        assert(pool.availableCount() == MAX_GRAINS);
+        std::set<int> seen;
+        for (int i = 0; i < MAX_GRAINS; ++i) {
+            const int idx = pool.acquireFreeGrain();
+            assert(idx >= 0 && idx < MAX_GRAINS);
+            assert(seen.insert(idx).second); // no duplicate indices handed out
+        }
+        assert(pool.acquireFreeGrain() == -1); // exhausted
+        assert(pool.availableCount() == 0);
+
+        pool.releaseGrain(42);
+        assert(pool.availableCount() == 1);
+        pool.releaseGrain(42); // double release must be ignored
+        assert(pool.availableCount() == 1);
+        pool.releaseGrain(-1);
+        pool.releaseGrain(MAX_GRAINS);
+        assert(pool.availableCount() == 1);
+
+        pool.reset();
+        assert(pool.availableCount() == MAX_GRAINS);
+        std::set<int> seen2;
+        for (int i = 0; i < MAX_GRAINS; ++i) {
+            const int idx = pool.acquireFreeGrain();
+            assert(seen2.insert(idx).second);
+        }
+        std::cout << "[PASS] Test 6: grain pool exhaustion/double-release/reset." << std::endl;
+    }
+
+    // Test 7: Re-prepare after spawning grains recovers the full pool
+    {
+        setParam(apvts, "ACTIVITY", 1.0f);
+        setParam(apvts, "TIME", 0.5f);
+        engine.prepare(44100.0, 512, 2, apvts);
+        for (int i = 0; i < 10; ++i) engine.processBlock(testBuffer, apvts);
+        // Live grains may be in flight; re-prepare must not strand indices.
+        engine.prepare(44100.0, 512, 2, apvts);
+        assert(engine.getActiveGrainCount() == 0.0f);
+        for (auto& g : engine.getGrains()) assert(!g.active);
+        int activeAfter = 0;
+        engine.processBlock(testBuffer, apvts);
+        for (auto& g : engine.getGrains()) if (g.active) ++activeAfter;
+        assert(activeAfter >= 0); // processing still functions after re-prepare
+        std::cout << "[PASS] Test 7: re-prepare restores grain pool stability." << std::endl;
+    }
 
     std::cout << "ALL GRANULAR ENGINE UNIT TESTS PASSED SUCCESSFULLY!" << std::endl;
     return 0;

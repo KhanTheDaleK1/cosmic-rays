@@ -87,14 +87,35 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
         s->reset(sampleRate, 0.05);
     }
     smoothEnvFollower.reset(sampleRate, 0.01);
-    smoothMasterWetVol.setTargetValue(1.0f);
-    smoothLoopFade.setTargetValue(1.0f);
+    // Snap every smoother to its current APVTS target so playback starts at
+    // the preset/editor value instead of ramping up from 0.0 on the first blocks.
+    auto snap = [](juce::LinearSmoothedValue<float>& s, float v) { s.setCurrentAndTargetValue(v); };
+    snap(smoothActivity, pActivity->load());
+    snap(smoothTime, pTime->load());
+    snap(smoothShape, pShape->load());
+    snap(smoothRepeats, pRepeats->load());
+    snap(smoothFilter, pFilter->load());
+    snap(smoothSpace, pSpace->load());
+    snap(smoothMix, pMix->load());
+    snap(smoothGain, pGain->load());
+    snap(smoothMasterWetVol, pMasterWet->load());
+    snap(smoothLoopLevel, pLoopLevel->load());
+    snap(smoothSpray, pSpray->load());
+    snap(smoothSpread, pSpread->load());
+    snap(smoothPitchJitter, pPitchJitter->load());
+    snap(smoothRevProb, pRevProb->load());
+    snap(smoothModRate, pModRate->load());
+    snap(smoothModDepth, pModDepth->load());
+    smoothLoopFade.setCurrentAndTargetValue(1.0f);
 
     grainFilters.assign(MAX_GRAINS, std::vector<FilterState>(numChannels));
     currentActiveGrainCount = 0.0f; interruptGate = 1.0f; interruptTimer = 0;
     
     grains.resize(MAX_GRAINS);
     for (auto& g : grains) g.active = false;
+    // Re-preparing (sample-rate/layout change) must not strand live grains:
+    // restore every index to the free pool instead of leaking freeCount.
+    helpers.reset();
 }
 
 float GranularEngine::getNextSampleCubic(int channel, float readPos) {
@@ -163,8 +184,11 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             break; 
 
         auto& g = grains[(size_t)grainIndex];
-        g.active = true; g.age = 0.0f; 
+        g = Grain{};
+        g.active = true; g.age = 0.0f;
         g.velocity = 1.0f; g.targetVelocity = 1.0f; g.acceleration = 0.0f;
+        g.startSpeed = 1.0f; g.endSpeed = 1.0f; g.currentSpeed = 1.0f;
+        g.brightness = 1.0f; g.filterRes = 0.0f; g.targetPitch = 1.0f;
         g.internalPhase = dist(rng);
         g.reverse = (dist(rng) < revProb) ? !globalRev : globalRev;
         g.filterCutoff = 1.0f; g.bitCrush = 1.0f; g.isSustainer = false;
@@ -423,12 +447,27 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         (int)pLooperWindowType->load()
     };
 
-    const float effectiveTimeMs = 50.0f + (timeVal * 1950.0f);
+    // Smoothers were snapped to these targets in prepare(); targets below are
+    // refreshed once per block and the per-sample loop consumes getNextValue()
+    // so automation glides without zipper noise.
     int activeGrainsThisBlock = 0;
 
     for (int i = 0; i < numSamples; ++i) {
-        float modRateVal = smoothModRate.getNextValue();
-        float modDepthVal = smoothModDepth.getNextValue();
+        const float activityValS = smoothActivity.getNextValue();
+        const float timeMsS = 50.0f + (smoothTime.getNextValue() * 1950.0f);
+        const float shapeValS = smoothShape.getNextValue();
+        const float repeatsS = smoothRepeats.getNextValue();
+        const float mixS = smoothMix.getNextValue();
+        const float gainS = smoothGain.getNextValue();
+        const float masterWetS = smoothMasterWetVol.getNextValue();
+        const float sprayS = smoothSpray.getNextValue();
+        const float spreadS = smoothSpread.getNextValue();
+        const float jitterS = smoothPitchJitter.getNextValue();
+        const float revProbS = smoothRevProb.getNextValue();
+        const float modRateVal = smoothModRate.getNextValue();
+        const float modDepthVal = smoothModDepth.getNextValue();
+        const GrainParams gpS{ gp.globalRev, gp.globalQuant, repeatsS, sprayS,
+                               spreadS, jitterS, revProbS, gp.globalWin };
         
         float primaryRate = 0.01f + modRateVal * 1.99f;
         mdlPhase += (juce::MathConstants<float>::twoPi * primaryRate) / fs;
@@ -440,7 +479,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         float depthSamples = (modDepthVal * 50.0f / 1000.0f) * fs;
         float currentMdlDelay = std::abs((depthSamples + 10.0f) + (compoundLfo * depthSamples));
  
-        scheduleGrains(activityVal, effectiveTimeMs, shapeVal, algo, writeIdx, gp);
+        scheduleGrains(activityValS, timeMsS, shapeValS, algo, writeIdx, gpS);
         
         if (algo == 7) { 
             if (interruptTimer > 0) { interruptGate = juce::jmax(0.0f, interruptGate - 0.01f); interruptTimer--; } 
@@ -515,10 +554,10 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             float wet = mdlDelay.popSample(ch);
             if (!std::isfinite(wet)) wet = 0.0f;
             
-            buffer.setSample(ch, i, (dryInput * (1.0f - mixVal) + (wet * masterWet) * mixVal) * gainVal);
+            buffer.setSample(ch, i, (dryInput * (1.0f - mixS) + (wet * masterWetS) * mixS) * gainS);
             
             if (!freeze) {
-                float fb = wet * repeatsVal * 0.98f; 
+                float fb = wet * repeatsS * 0.98f; 
                 if (!std::isfinite(fb)) fb = 0.0f;
                 delayBuffer.setSample(ch, writeIdx, std::tanh(dryInput + fb));
             }
@@ -533,20 +572,23 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     float alphaCount = activeGrainsThisBlock > currentActiveGrainCount ? 0.1f : 0.005f; 
     currentActiveGrainCount = alphaCount * (float)activeGrainsThisBlock + (1.0f - alphaCount) * currentActiveGrainCount;
     
-    juce::dsp::AudioBlock<float> outputBlock(buffer); 
+    juce::dsp::AudioBlock<float> outputBlock(buffer);
     const float resVal = pResonance->load();
-    
-    float cutoffFreq = 20.0f * std::pow(1000.0f, filterVal);
+    // Smoothed block tail values (loop consumed numSamples ramp steps).
+    const float filterS = smoothFilter.getCurrentValue();
+    const float spaceS = smoothSpace.getCurrentValue();
+
+    float cutoffFreq = 20.0f * std::pow(1000.0f, filterS);
     auto& filter = fxChain.get<0>();
     filter.setCutoffFrequencyHz(cutoffFreq);
     filter.setResonance(resVal * 0.9f);
-    
+
     auto& reverb = fxChain.get<1>();
     juce::dsp::Reverb::Parameters reverbParams;
-    reverbParams.roomSize = spaceVal * 0.95f;
+    reverbParams.roomSize = spaceS * 0.95f;
     reverbParams.damping = 0.5f;
-    reverbParams.wetLevel = spaceVal * 0.5f;
-    reverbParams.dryLevel = 1.0f - (spaceVal * 0.3f);
+    reverbParams.wetLevel = spaceS * 0.5f;
+    reverbParams.dryLevel = 1.0f - (spaceS * 0.3f);
     reverbParams.width = 1.0f;
     reverb.setParameters(reverbParams);
     

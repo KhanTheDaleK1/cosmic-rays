@@ -64,12 +64,16 @@ static constexpr int MAX_GRAINS = 256;
  */
 class Helpers {
 public:
-    Helpers() {
-        for (int i = 0; i < MAX_GRAINS; ++i) {
-            freeIndices[i] = i;
-        }
-        freeCount.store(MAX_GRAINS);
+    Helpers() { reset(); }
+
+    // Restore the pool to its initial fully-free state (non-audio thread).
+    void reset() noexcept
+    {
+        for (int i = 0; i < MAX_GRAINS; ++i) freeIndices[i] = i;
+        freeCount.store(MAX_GRAINS, std::memory_order_release);
     }
+
+    int availableCount() const noexcept { return freeCount.load(std::memory_order_relaxed); }
 
     /**
      * Acquires a grain index from the free pool.
@@ -90,9 +94,13 @@ public:
      */
     void releaseGrain(int grainIndex) noexcept
     {
+        if (grainIndex < 0 || grainIndex >= MAX_GRAINS) return;
         int count = freeCount.load(std::memory_order_acquire);
         if (count >= MAX_GRAINS) return;
-
+        // Guard against double-release: a duplicate index would let two
+        // live grains share one pool slot and corrupt each other.
+        for (int i = 0; i < count; ++i)
+            if (freeIndices[i] == grainIndex) return;
         freeIndices[count] = grainIndex;
         freeCount.store(count + 1, std::memory_order_release);
     }

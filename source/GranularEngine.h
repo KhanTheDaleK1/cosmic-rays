@@ -60,6 +60,10 @@ public:
     // Getters for Visualizers
     const std::vector<Grain>& getGrains() const { return grains; }
     float getActiveGrainCount() const { return currentActiveGrainCount; }
+    // Smoothed parameter snapshots (updated per block); for editor/tests.
+    float getSmoothedActivity() const { return smoothActivity.getCurrentValue(); }
+    float getSmoothedMix() const { return smoothMix.getCurrentValue(); }
+    float getSmoothedGain() const { return smoothGain.getCurrentValue(); }
     const juce::AudioBuffer<float>& getDelayBuffer() const { return delayBuffer; }
     int getWriteIdx() const { return writeIdx; }
     float getEnvFollower() const { return envFollower; }
