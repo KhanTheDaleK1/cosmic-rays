@@ -10,10 +10,14 @@ sonic textures.
 
 CORE FEATURES
 -------------
-- 256-Voice High-Performance Granular Engine.
+- 256-Voice High-Performance Granular Engine (hardened lock-free grain pool
+  with double-release/out-of-range guards and full grain reset on spawn).
 - Kinematic Grain Motion: Grains follow physics-modeled ballistic trajectories.
 - Global Modulation Engine (MDL) for organic "tape drift" and instability.
-- 11 Unique Algorithms including Mosaic, Seq, Glide, Haze, and more.
+- 11 Unique Algorithms: Mosaic, Seq, Glide, Haze, Tunnel, Strum, Blocks,
+  Interrupt, Arp, Pattern, and Warp.
+- Per-sample smoothed parameters (snapped to preset values on prepare)
+  for zipper-noise-free automation.
 - 12dB/oct Resonant Filter and Diffusion Network.
 - Phase-accurate Phrase Looper.
 
