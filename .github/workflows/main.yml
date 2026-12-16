@@ -30,14 +30,12 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Python Dependencies
-        run: pip install tzdata
-
+      # NOTE: This job runs on the ARM64 self-hosted homelab runner, where
+      # actions/setup-python requesting an x64 Python 3.11 fails with
+      # "The version '3.11' with architecture 'x64' was not found".
+      # generate_version.py only needs the stdlib zoneinfo module and falls
+      # back to a fixed UTC-6 offset when the tz database is unavailable,
+      # so rely on the runner's system python3 instead of installing one.
       - name: Generate Version
         id: versioning
         run: |
