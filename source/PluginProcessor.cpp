@@ -62,14 +62,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout CosmicRaysAudioProcessor::cr
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "SUBDIV", 1 }, "Subdivision", 
         juce::StringArray {"1/1", "1/2", "1/4", "1/8", "1/16"}, 2));
     
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "GAIN", 1 }, "Output Gain", 0.0f, 2.0f, 1.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "GAIN", 1 }, "Output Gain", 0.0f, 1.0f, 1.0f));
     
     // New parameters from research
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "SPRAY", 1 }, "Spray", 0.0f, 1.0f, 0.2f));
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "SPREAD", 1 }, "Spread", 0.0f, 1.0f, 0.5f));
     
     // New parameters from LiveGranularFX
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "PITCH_JITTER", 1 }, "Pitch Jitter", 0.0f, 12.0f, 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "PITCH_JITTER", 1 }, "Pitch Jitter", 0.0f, 1.0f, 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "WINDOW_TYPE", 1 }, "Window Type", 
         juce::StringArray {"Sine", "Tri", "Saw", "Square", "Rand", "Hann", "Hamming", "Gaussian", "Rect"}, 0));
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "REV_PROB", 1 }, "Rev Prob", 0.0f, 1.0f, 0.0f));

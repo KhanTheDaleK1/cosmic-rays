@@ -437,8 +437,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     addAndMakeVisible (feedbackButton); feedbackButton.setButtonText ("BUG");
     feedbackButton.setLookAndFeel(&customLookAndFeel);
     feedbackButton.onClick = [this]() { 
-        juce::String url = "https://github.com/KhanTheDaleK1/cosmic-rays/issues/new?title=Feedback:%20" + currentVersion.replace(" ", "%20") + "&body=Please%20describe%20your%20issue%20or%20feedback%20below:%0A%0A";
-        juce::URL(url).launchInDefaultBrowser(); 
+        juce::URL("https://github.com/KhanTheDaleK1/cosmic-rays/issues").launchInDefaultBrowser(); 
     };
 
     addChildComponent (updateButton); updateButton.setButtonText ("UPDATE!");
