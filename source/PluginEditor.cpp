@@ -350,7 +350,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
 {
     addAndMakeVisible(audioProcessor.visualiser);
     audioProcessor.visualiser.setColours(CustomLookAndFeel::Colors::scopeBg, CustomLookAndFeel::Colors::phosphorGreen.withAlpha(0.7f));
-    addAndMakeVisible(filterVis); addAndMakeVisible(pitchVis); addAndMakeVisible(densityMeter); addAndMakeVisible(waveformVis); addChildComponent(helpOverlay); addChildComponent(updateOverlay);
+    addAndMakeVisible(filterVis); addAndMakeVisible(pitchVis); addAndMakeVisible(densityMeter); addAndMakeVisible(waveformVis); addAndMakeVisible(phosphorJack_); addChildComponent(helpOverlay); addChildComponent(updateOverlay);
 
     auto setupVisLabel = [&](juce::Label& l, const juce::String& text) {
         addAndMakeVisible(l);
@@ -984,6 +984,7 @@ void CosmicRaysAudioProcessorEditor::handleTap() {
 
 void CosmicRaysAudioProcessorEditor::timerCallback() {
     float shapeVal = audioProcessor.apvts.getRawParameterValue("SHAPE")->load();
+    phosphorJack_.sendTelemetry("cosmic:" + juce::String(audioProcessor.apvts.getRawParameterValue("ACTIVITY")->load(), 3));
     shapeAButton.setToggleState(shapeVal < 0.25f, juce::dontSendNotification);
     shapeBButton.setToggleState(shapeVal >= 0.25f && shapeVal < 0.5f, juce::dontSendNotification);
     shapeCButton.setToggleState(shapeVal >= 0.5f && shapeVal < 0.75f, juce::dontSendNotification);
@@ -1155,6 +1156,8 @@ void CosmicRaysAudioProcessorEditor::resized() {
     auto statsArea = header.removeFromRight(110).reduced(5, 10);
     cpuLabel.setBounds(statsArea.removeFromTop(20));
     ramLabel.setBounds(statsArea.removeFromTop(20));
+    header.removeFromRight(8);
+    phosphorJack_.setBounds(header.removeFromRight(86).withSizeKeepingCentre(86, 54).translated(0, -2));
 
     // 2. Utility Row (Sequential subtraction from 'area' to prevent overlap)
     auto utilityRow = area.removeFromTop(40);
