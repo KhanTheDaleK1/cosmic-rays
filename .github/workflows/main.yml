@@ -74,9 +74,6 @@ jobs:
           - os: homelab-mac
             artifact_name: macOS-Installer
             package_extension: pkg
-          - os: windows-latest
-            artifact_name: Windows-Installer
-            package_extension: exe
           - os: self-hosted
             artifact_name: Linux-Installer
             package_extension: deb
@@ -197,27 +194,27 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.setup.outputs.project_version }}
         run: |
+          shopt -s nullglob
+          ASSETS=(release_assets/*.exe release_assets/*.pkg release_assets/*.deb)
           gh release create "v${VERSION}" \
             --title "Cosmic Rays Beta ${VERSION}" \
             --notes "Automated build for version ${VERSION}" \
-            release_assets/*.exe \
-            release_assets/*.pkg \
-            release_assets/*.deb || echo "Versioned release might have failed (perhaps tag already exists)"
+            "${ASSETS[@]}" || echo "Versioned release might have failed (perhaps tag already exists)"
 
       - name: Nuke and Recreate Latest Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.setup.outputs.project_version }}
         run: |
+          shopt -s nullglob
+          ASSETS=(release_assets/CosmicRays-*)
           gh release delete latest -y --cleanup-tag || true
           sleep 5
           gh release create latest \
             --title "Cosmic Rays Beta (Latest)" \
             --notes "Latest build. Master Version: ${VERSION}" \
             --prerelease \
-            release_assets/CosmicRays-Windows.exe \
-            release_assets/CosmicRays-Darwin.pkg \
-            release_assets/CosmicRays-Linux.deb
+            "${ASSETS[@]}"
 
   # 4. GUMROAD JOB: Sync the latest files to Gumroad
   sync_to_gumroad:
