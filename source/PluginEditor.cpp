@@ -61,13 +61,14 @@ void CustomLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
     p.addRoundedRectangle (-1.5f, -radius, 3.0f, radius * 0.4f, 1.0f);
     g.fillPath (p, juce::AffineTransform::rotation (toAngle).translated (centreX, centreY));
     
-    // Label
+    // Value readout centered cleanly inside the lower half of the knob circle
     g.setColour (juce::Colour (0xFF111111));
-    g.setFont (juce::FontOptions ("Courier", 11.0f, juce::Font::bold));
+    g.setFont (juce::FontOptions ("Courier", juce::jlimit (8.5f, 11.5f, radius * 0.56f), juce::Font::bold));
     juce::String text;
     if (slider.getName() == "Filter") text = "LPF";
     else text = slider.getComponentID().isEmpty() ? juce::String (juce::roundToInt (sliderPos * 100)) : slider.getComponentID();
-    g.drawFittedText (text, bounds.toNearestInt(), juce::Justification::centredBottom, 1);
+    const juce::Rectangle<float> valRect (centreX - radius, centreY + radius * 0.14f, radius * 2.0f, radius * 0.72f);
+    g.drawFittedText (text, valRect.toNearestInt(), juce::Justification::centred, 1);
 }
 
 juce::Font CustomLookAndFeel::getTextButtonFont (juce::TextButton&, int) {
