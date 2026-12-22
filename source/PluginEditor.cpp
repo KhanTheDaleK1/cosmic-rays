@@ -119,6 +119,17 @@ void CustomLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b
         g.fillEllipse(ledArea);
     }
 
+    if (text == "UNDO" || text == "REDO")
+    {
+        auto strip = buttonFace.reduced(5.0f, 6.0f);
+        const float tilt = (text == "UNDO") ? -0.03f : 0.025f;
+        g.saveState();
+        g.addTransform(juce::AffineTransform::rotation(tilt, strip.getCentreX(), strip.getCentreY()));
+        g.setColour(juce::Colour(0xff0d0f12));
+        g.fillRoundedRectangle(strip, 1.5f);
+        g.restoreState();
+    }
+
     // 5. High-Contrast Bottom Shadow (Only visible when button is UP)
     if (!isDown) {
         g.setColour(juce::Colours::black.withAlpha(0.4f));
@@ -151,6 +162,12 @@ void CustomLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton&
 
 void CustomLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
 {
+    if (dynamic_cast<juce::ComboBox*>(label.getParentComponent()) != nullptr)
+    {
+        juce::LookAndFeel_V4::drawLabel(g, label);
+        return;
+    }
+
     const auto text = label.getText().trim();
     if (text.isEmpty())
         return;
@@ -455,9 +472,13 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     algoBox.setLookAndFeel(&customLookAndFeel);
     addAndMakeVisible (undoButton); undoButton.setButtonText ("UNDO");
     undoButton.setLookAndFeel(&customLookAndFeel);
+    undoButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xfff8fafc));
+    undoButton.setColour(juce::TextButton::textColourOnId, juce::Colour(0xfff8fafc));
     undoButton.onClick = [this]() { audioProcessor.undoManager.undo(); };
     addAndMakeVisible (redoButton); redoButton.setButtonText ("REDO");
     redoButton.setLookAndFeel(&customLookAndFeel);
+    redoButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xfff8fafc));
+    redoButton.setColour(juce::TextButton::textColourOnId, juce::Colour(0xfff8fafc));
     redoButton.onClick = [this]() { audioProcessor.undoManager.redo(); };
     addAndMakeVisible (looperBox); looperBox.setText ("PHRASE LOOPER");
     looperBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFF222222));
@@ -859,13 +880,16 @@ void DensityMeter::paint(juce::Graphics& g) {
     g.setColour(juce::Colours::black.withAlpha(0.45f));
     g.drawRoundedRectangle(inner, 3.0f, 1.2f);
 
-    auto arcBounds = inner.reduced(12.0f).translated(0.0f, 16.0f);
+    auto arcBounds = inner.reduced(14.0f, 10.0f);
     const float centerX = arcBounds.getCentreX();
-    const float centerY = arcBounds.getBottom() + 14.0f;
-    const float outerRad = arcBounds.getWidth() * 0.72f;
+    const float centerY = inner.getBottom() - 14.0f;
+    const float outerRad = juce::jmin(inner.getWidth() * 0.43f, inner.getHeight() * 0.72f);
     const float startAng = -juce::MathConstants<float>::pi * 0.34f;
     const float endAng   =  juce::MathConstants<float>::pi * 0.34f;
     const float redSplit = startAng + 0.75f * (endAng - startAng);
+
+    g.saveState();
+    g.reduceClipRegion(inner.toNearestInt());
 
     // 3. Scale Arc (black normal + red overload zone)
     juce::Path normalArc, redArc;
@@ -878,15 +902,15 @@ void DensityMeter::paint(juce::Graphics& g) {
 
     // Major/minor ticks + numeric labels (0, 25, 50, 75, 100)
     const juce::Point<float> pivot(centerX, centerY);
-    g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+    g.setFont(juce::FontOptions(8.0f, juce::Font::bold));
     for (int i = 0; i <= 20; ++i) {
         const float u = static_cast<float>(i) / 20.0f;
         const float angle = startAng + u * (endAng - startAng);
         const bool major = (i % 5 == 0);
         const auto p1 = pivot.getPointOnCircumference(outerRad, angle);
-        const auto p2 = pivot.getPointOnCircumference(outerRad + (major ? 7.5f : 4.0f), angle);
+        const auto p2 = pivot.getPointOnCircumference(outerRad + (major ? 6.5f : 3.5f), angle);
         g.setColour(u >= 0.75f ? juce::Colour(0xffdc2626) : juce::Colour(0xff1f2937));
-        g.drawLine(p1.x, p1.y, p2.x, p2.y, major ? 1.6f : 0.9f);
+        g.drawLine(p1.x, p1.y, p2.x, p2.y, major ? 1.5f : 0.9f);
         if (major) {
             const auto ptTxt = pivot.getPointOnCircumference(outerRad - 11.0f, angle);
             g.drawText(juce::String(i * 5),
@@ -897,26 +921,27 @@ void DensityMeter::paint(juce::Graphics& g) {
 
     // Meter Title
     g.setColour(juce::Colour(0xff374151));
-    g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-    g.drawText("GRAIN DENSITY %", inner.withTrimmedBottom(20.0f).removeFromBottom(16.0f), juce::Justification::centred);
+    g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+    g.drawText("GRAIN DENSITY %", inner.withTrimmedBottom(22.0f).removeFromBottom(14.0f), juce::Justification::centred);
 
     // 4. Needle
     const float activeCount = audioProcessor.getGranularEngine().getActiveGrainCount();
     const float norm = juce::jlimit(0.0f, 1.0f, activeCount / 256.0f);
     const float needleAngle = startAng + norm * (endAng - startAng);
-    const auto needleTip = pivot.getPointOnCircumference(outerRad * 0.98f, needleAngle);
-    const auto needleBase = pivot.getPointOnCircumference(14.0f, needleAngle);
+    const auto needleTip = pivot.getPointOnCircumference(outerRad * 0.96f, needleAngle);
 
     g.setColour(juce::Colours::black.withAlpha(0.28f));
-    g.drawLine(needleBase.x + 1.5f, needleBase.y + 1.5f, needleTip.x + 1.5f, needleTip.y + 1.5f, 2.2f);
+    g.drawLine(pivot.x + 1.5f, pivot.y + 1.5f, needleTip.x + 1.5f, needleTip.y + 1.5f, 2.2f);
     g.setColour(juce::Colour(0xffdc2626));
-    g.drawLine(needleBase.x, needleBase.y, needleTip.x, needleTip.y, 2.0f);
+    g.drawLine(pivot.x, pivot.y, needleTip.x, needleTip.y, 2.0f);
 
-    // Jewelled Pivot Hub
+    // Jewelled Pivot Hub (fully inside amber face)
     g.setColour(juce::Colour(0xff111827));
-    g.fillEllipse(pivot.x - 6.0f, pivot.y - 20.0f, 12.0f, 12.0f);
+    g.fillEllipse(pivot.x - 5.5f, pivot.y - 5.5f, 11.0f, 11.0f);
     g.setColour(juce::Colour(0xffd4af37));
-    g.fillEllipse(pivot.x - 2.5f, pivot.y - 16.5f, 5.0f, 5.0f);
+    g.fillEllipse(pivot.x - 2.3f, pivot.y - 2.3f, 4.6f, 4.6f);
+
+    g.restoreState();
 
     // 5. Glass Lens Reflection
     juce::Path glassPath;
@@ -1291,12 +1316,12 @@ void CosmicRaysAudioProcessorEditor::resized() {
     setupSliderInCol(mixSlider, mixLabel, col4.removeFromTop(90));
 
     // 4. Footer Area
-    auto footerLeft = footer.removeFromLeft(320); 
+    auto footerLeft = footer.removeFromLeft(316); 
     looperBox.setBounds(footerLeft.reduced(5, 5));
-    auto looperArea = looperBox.getBounds().reduced(10, 20);
-    looperModeBox.setBounds (looperArea.removeFromLeft(75).reduced(0, 5));
-    looperRecButton.setBounds (looperArea.removeFromLeft(55).reduced(5, 5));
-    looperOdubButton.setBounds (looperArea.removeFromLeft(55).reduced(5, 5)); 
+    auto looperArea = looperBox.getBounds().reduced(10, 16);
+    looperModeBox.setBounds (looperArea.removeFromLeft(75).reduced(0, 6));
+    looperRecButton.setBounds (looperArea.removeFromLeft(55).reduced(5, 8));
+    looperOdubButton.setBounds (looperArea.removeFromLeft(55).reduced(5, 8)); 
     
     // Stack Quant and Rev buttons to ensure readability
     auto toggleArea = looperArea.removeFromLeft(60);
@@ -1304,25 +1329,16 @@ void CosmicRaysAudioProcessorEditor::resized() {
     reverseButton.setBounds (toggleArea.reduced(2));
     
     auto footerRight = footer;
-    gainSlider.setBounds (footerRight.removeFromRight (85).reduced (5, 10)); 
-    gainLabel.setBounds (gainSlider.getBounds().withTop(gainSlider.getBottom() - 15));
+    setupSliderInCol(gainSlider, gainLabel, footerRight.removeFromRight(84).reduced(2, 2));
     
-    // Width calibrated to fit exactly 6 knobs in remaining space
-    const int smallKnobW = 58;
-    const int spacer = 4;
-    
-    spreadSlider.setBounds (footerRight.removeFromRight (smallKnobW).reduced (spacer, 15));
-    spreadLabel.setBounds (spreadSlider.getBounds().withTop(spreadSlider.getBottom() - 12));
-    spraySlider.setBounds (footerRight.removeFromRight (smallKnobW).reduced (spacer, 15));
-    sprayLabel.setBounds (spraySlider.getBounds().withTop(spraySlider.getBottom() - 12));
-    revProbSlider.setBounds (footerRight.removeFromRight (smallKnobW).reduced (spacer, 15));
-    revProbLabel.setBounds (revProbSlider.getBounds().withTop(revProbSlider.getBottom() - 12));
-    jitterSlider.setBounds (footerRight.removeFromRight (smallKnobW).reduced (spacer, 15));
-    jitterLabel.setBounds (jitterSlider.getBounds().withTop(jitterSlider.getBottom() - 12));
-    modDepthSlider.setBounds (footerRight.removeFromRight (smallKnobW).reduced (spacer, 15));
-    modDepthLabel.setBounds (modDepthSlider.getBounds().withTop(modDepthSlider.getBottom() - 12));
-    modRateSlider.setBounds (footerRight.removeFromRight (smallKnobW).reduced (spacer, 15));
-    modRateLabel.setBounds (modRateSlider.getBounds().withTop(modRateSlider.getBottom() - 12));
+    // Width calibrated to fit 6 knobs cleanly with labels below (zero overlap)
+    const int smallKnobW = 60;
+    setupSliderInCol(spreadSlider,   spreadLabel,   footerRight.removeFromRight(smallKnobW).reduced(2, 8));
+    setupSliderInCol(spraySlider,    sprayLabel,    footerRight.removeFromRight(smallKnobW).reduced(2, 8));
+    setupSliderInCol(revProbSlider,  revProbLabel,  footerRight.removeFromRight(smallKnobW).reduced(2, 8));
+    setupSliderInCol(jitterSlider,   jitterLabel,   footerRight.removeFromRight(smallKnobW).reduced(2, 8));
+    setupSliderInCol(modDepthSlider, modDepthLabel, footerRight.removeFromRight(smallKnobW).reduced(2, 8));
+    setupSliderInCol(modRateSlider,  modRateLabel,  footerRight.removeFromRight(smallKnobW).reduced(2, 8));
     
     auto globalRow = footerRight.reduced(5, 10);
     killDryButton.setBounds (globalRow.removeFromLeft(90));
