@@ -64,6 +64,23 @@ add_executable(GranularEngineTests
     source/PluginEditor.cpp
 )
 target_include_directories(GranularEngineTests PRIVATE source)
+
+# --- SIMD & Optimization Flags ---
+if(MSVC)
+    target_compile_options(CosmicRays PRIVATE /O2 /fp:fast /arch:AVX2)
+    target_compile_options(GranularEngineTests PRIVATE /O2 /fp:fast /arch:AVX2)
+else()
+    target_compile_options(CosmicRays PRIVATE -O3 -ffast-math -ftree-vectorize -funroll-loops)
+    target_compile_options(GranularEngineTests PRIVATE -O3 -ffast-math -ftree-vectorize -funroll-loops)
+    if(APPLE)
+        target_compile_options(CosmicRays PRIVATE -mcpu=apple-m1)
+        target_compile_options(GranularEngineTests PRIVATE -mcpu=apple-m1)
+    else()
+        target_compile_options(CosmicRays PRIVATE -march=native)
+        target_compile_options(GranularEngineTests PRIVATE -march=native)
+    endif()
+endif()
+
 target_link_libraries(GranularEngineTests PRIVATE
     CosmicRaysData
     juce::juce_audio_processors

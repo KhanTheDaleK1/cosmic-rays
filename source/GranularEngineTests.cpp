@@ -193,6 +193,24 @@ int main(int, char*[])
         std::cout << "[PASS] Test 7: re-prepare restores grain pool stability." << std::endl;
     }
 
+    // Test 8: BufferReaders SIMD batch reader validation
+    {
+        BufferReaders readers;
+        juce::AudioBuffer<float> simdbuf(1, 1000);
+        for (int i = 0; i < 1000; ++i) simdbuf.setSample(0, i, (float)i * 0.1f);
+        int maxDelay = 1000;
+
+        float pos4[4] = { 10.2f, 50.5f, 100.8f, 500.1f };
+        float out4[4] = { 0 };
+        readers.getNextSamplesLinearSIMD(0, pos4, out4, simdbuf, maxDelay);
+
+        for (int k = 0; k < 4; ++k) {
+            float expected = readers.getNextSampleLinear(0, pos4[k], simdbuf, maxDelay);
+            assert(checkNear(out4[k], expected, 1e-5f));
+        }
+        std::cout << "[PASS] Test 8: BufferReaders SIMD batch interpolation matches linear reader." << std::endl;
+    }
+
     std::cout << "ALL GRANULAR ENGINE UNIT TESTS PASSED SUCCESSFULLY!" << std::endl;
     return 0;
 }

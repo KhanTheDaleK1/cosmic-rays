@@ -502,46 +502,68 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         float winSumL = 0.0f, winSumR = 0.0f;
         float currentSampleL = 0.0f, currentSampleR = 0.0f;
 
-        for (int grainIndex = 0; grainIndex < MAX_GRAINS; ++grainIndex)
+        // Optimization: Use a local stack-allocated array for active indices to enable batching
+        int activeIndices[MAX_GRAINS];
+        int activeCount = 0;
+        for (int idx = 0; idx < MAX_GRAINS; ++idx) {
+            if (grains[idx].active) activeIndices[activeCount++] = idx;
+        }
+
+        for (int batchIdx = 0; batchIdx < activeCount; batchIdx += 4)
         {
-            auto& g = grains[(size_t)grainIndex];
-            if (!g.active) continue;
-
-            float phase = g.age / g.length;
-            float window = 0.5f * (1.0f - std::cos(juce::MathConstants<float>::twoPi * phase));
+            int batchSize = std::min(4, activeCount - batchIdx);
             
-            float gainL = window * (1.0f - g.pan), gainR = window * g.pan;
-            winSumL += gainL; winSumR += gainR;
-
-            float sL = bufferReaders.getNextSampleLinear(0, g.currentPos, delayBuffer, maxDelaySamples) * gainL;
-            float sR = bufferReaders.getNextSampleLinear(numChannels > 1 ? 1 : 0, g.currentPos, delayBuffer, maxDelaySamples) * gainR;
-
-            auto& states = grainFilters[(size_t)grainIndex];
-            float lpAlpha = g.filterCutoff;
-            states[0].y1 = states[0].y1 + lpAlpha * (sL - states[0].y1);
-            sL = states[0].y1 * g.brightness;
-            if (numChannels > 1) {
-                states[1].y1 = states[1].y1 + lpAlpha * (sR - states[1].y1);
-                sR = states[1].y1 * g.brightness;
+            float readPos4[4] = {0,0,0,0};
+            float outL4[4] = {0,0,0,0}, outR4[4] = {0,0,0,0};
+            
+            for (int k = 0; k < batchSize; ++k) {
+                readPos4[k] = grains[activeIndices[batchIdx + k]].currentPos;
             }
 
-            currentSampleL += sL;
-            if (numChannels > 1) currentSampleR += sR;
+            // SIMD-accelerated reading
+            bufferReaders.getNextSamplesLinearSIMD(0, readPos4, outL4, delayBuffer, maxDelaySamples);
+            if (numChannels > 1) {
+                bufferReaders.getNextSamplesLinearSIMD(1, readPos4, outR4, delayBuffer, maxDelaySamples);
+            }
 
-            activeGrainsThisSample++;
-            
-            // --- KINEMATIC INTEGRATOR (Phase Accuracy) ---
-            g.velocity += g.acceleration; 
-            g.currentSpeed = g.velocity;
-            g.currentPos += g.reverse ? -g.velocity : g.velocity;
+            for (int k = 0; k < batchSize; ++k)
+            {
+                auto& g = grains[activeIndices[batchIdx + k]];
+                float phase = g.age / g.length;
+                float window = 0.5f * (1.0f - std::cos(juce::MathConstants<float>::twoPi * phase));
+                
+                float gainL = window * (1.0f - g.pan), gainR = window * g.pan;
+                winSumL += gainL; winSumR += gainR;
 
-            if (g.currentPos < 0.0f) g.currentPos += (float)maxDelaySamples;
-            else if (g.currentPos >= (float)maxDelaySamples) g.currentPos -= (float)maxDelaySamples;
-            
-            g.age += 1.0f;
-            if (g.age >= g.length) {
-                g.active = false;
-                helpers.releaseGrain(grainIndex);
+                float sL = outL4[k] * gainL;
+                float sR = outR4[k] * gainR;
+
+                auto& states = grainFilters[activeIndices[batchIdx + k]];
+                float lpAlpha = g.filterCutoff;
+                states[0].y1 = states[0].y1 + lpAlpha * (sL - states[0].y1);
+                sL = states[0].y1 * g.brightness;
+                if (numChannels > 1) {
+                    states[1].y1 = states[1].y1 + lpAlpha * (sR - states[1].y1);
+                    sR = states[1].y1 * g.brightness;
+                }
+
+                currentSampleL += sL;
+                if (numChannels > 1) currentSampleR += sR;
+
+                activeGrainsThisSample++;
+                
+                g.velocity += g.acceleration; 
+                g.currentSpeed = g.velocity;
+                g.currentPos += g.reverse ? -g.velocity : g.velocity;
+
+                if (g.currentPos < 0.0f) g.currentPos += (float)maxDelaySamples;
+                else if (g.currentPos >= (float)maxDelaySamples) g.currentPos -= (float)maxDelaySamples;
+                
+                g.age += 1.0f;
+                if (g.age >= g.length) {
+                    g.active = false;
+                    helpers.releaseGrain(activeIndices[batchIdx + k]);
+                }
             }
         }
         
