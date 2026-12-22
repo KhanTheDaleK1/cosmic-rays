@@ -49,7 +49,7 @@ juce_add_plugin(CosmicRays
     FORMATS AU VST3 LV2
     PRODUCT_NAME "Cosmic Rays"
     BUNDLE_ID "com.verygood.cosmicrays"
-    LV2URI "https://cosmic.audio/cosmic-rays"
+    LV2URI "https://beechem.dev/cosmic-rays"
 )
 
 target_sources(CosmicRays PRIVATE ${PLUGIN_SOURCES})

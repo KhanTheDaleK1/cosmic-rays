@@ -16,7 +16,7 @@ We take the security of **Cosmic Rays** and our users' systems very seriously. I
 
 ### How to Report
 Please **do not** report security vulnerabilities via public GitHub issues. Instead, send an email to:
-**security@cosmic.audio** (or use the feedback mechanism on the official website).
+**evan.t.beechem@gmail.com** (or use the feedback mechanism on the official website).
 
 Please include the following in your report:
 - A detailed description of the vulnerability.

@@ -171,7 +171,7 @@ jobs:
       - name: Configure Bot Identity
         run: |
           git config --global user.name "Cosmic Rays Bot"
-          git config --global user.email "bot@cosmic.audio"
+          git config --global user.email "evan.t.beechem@gmail.com"
 
       - name: Prepare Final Assets
         env:

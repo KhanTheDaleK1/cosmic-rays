@@ -1,6 +1,6 @@
 # Cosmic Rays
 
-**Official Website:** [cosmic.audio](https://cosmic.audio) | **Gumroad:** [Cosmic-Rays Beta](https://verygoodideas.gumroad.com/l/Cosmic-Rays) | **Repo:** [KhanTheDaleK1/cosmic-rays](https://github.com/KhanTheDaleK1/cosmic-rays)
+**Official Website:** [beechem.dev/cosmic-rays](https://beechem.dev/cosmic-rays) | **Gumroad:** [Cosmic-Rays Beta](https://verygoodideas.gumroad.com/l/Cosmic-Rays) | **Repo:** [KhanTheDaleK1/cosmic-rays](https://github.com/KhanTheDaleK1/cosmic-rays)
 
 Cosmic Rays is a professional-grade granular audio processor for macOS, Linux, and Windows, inspired by boutique hardware granular synthesis. It combines physics-modeled kinematic grain motion with a dedicated global modulation engine (MDL) to create lush, nostalgic, evolving sonic textures.
 
@@ -16,10 +16,10 @@ Defined in `CMakeLists.txt` (`juce_add_plugin`, JUCE 8.0.6):
 | VST3 | Yes | Yes | Yes |
 | LV2 | Yes | Yes | Yes |
 
-- **Company / bundle:** Very Good (`VGYI`), plugin code `COSR`, bundle ID `com.verygood.cosmicrays`, LV2 URI `https://cosmic.audio/cosmic-rays`.
+- **Company / bundle:** Very Good (`VGYI`), plugin code `COSR`, bundle ID `com.verygood.cosmicrays`, LV2 URI `https://beechem.dev/cosmic-rays`.
 - **Rendering:** Metal on macOS (`JUCE_METAL=1`), Direct2D/DirectWrite on Windows (`JUCE_DIRECT2D=1`), X11/XRender on Linux (`JUCE_USE_XSHM` / `JUCE_USE_XRENDER`).
 
-> Domain note: **cosmic.audio** is the current official domain everywhere in this repo. The old `beechem.site` domain appears only inside archived historical artifacts (`Legacy/[LEGACY]_Cosmic Rays.jucer`, `releases/Release_*` installers from March 2026) and is not used by current code, docs, or site links.
+> Domain note: **beechem.dev** is the current official domain everywhere in this repo. The old `beechem.site` domain appears only inside archived historical artifacts (`Legacy/[LEGACY]_Cosmic Rays.jucer`, `releases/Release_*` installers from March 2026) and is not used by current code, docs, or site links.
 
 ## Features
 
@@ -133,7 +133,7 @@ python3 cmake/generate_version.py source/Version.h "<fixed-version>"  # forced v
 
 ## Development & contribution
 
-Please review **[CONTRIBUTING.md](CONTRIBUTING.md)**, **[SECURITY.md](SECURITY.md)**, and **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** before submitting pull requests. Report security issues to **security@cosmic.audio**. Use the issue templates for bug reports, feature requests, and DSP artifacts.
+Please review **[CONTRIBUTING.md](CONTRIBUTING.md)**, **[SECURITY.md](SECURITY.md)**, and **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** before submitting pull requests. Report security issues to **evan.t.beechem@gmail.com**. Use the issue templates for bug reports, feature requests, and DSP artifacts.
 
 ## License
 
