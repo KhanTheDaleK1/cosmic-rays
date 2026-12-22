@@ -46,7 +46,7 @@ juce_add_plugin(CosmicRays
     IS_MIDI_EFFECT FALSE
     PLUGIN_MANUFACTURER_CODE "VGYI"
     PLUGIN_CODE "COSR"
-    FORMATS AU VST3 LV2
+    FORMATS AU VST3 LV2 Standalone
     PRODUCT_NAME "Cosmic Rays"
     BUNDLE_ID "com.verygood.cosmicrays"
     LV2URI "https://beechem.dev/cosmic-rays"
