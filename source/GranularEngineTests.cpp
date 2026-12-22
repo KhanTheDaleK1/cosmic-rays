@@ -8,6 +8,7 @@
 #include <juce_core/juce_core.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "GranularEngine.h"
+#include "PresetManager.h"
 #include "./helpers/Helpers.h"
 #include <cassert>
 #include <cmath>
@@ -209,6 +210,37 @@ int main(int, char*[])
             assert(checkNear(out4[k], expected, 1e-5f));
         }
         std::cout << "[PASS] Test 8: BufferReaders SIMD batch interpolation matches linear reader." << std::endl;
+    }
+
+    // Test 9: Advanced Preset Manager & State Serialization
+    {
+        PresetManager presetManager(apvts);
+        auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("CosmicRaysTests_" + juce::Uuid().toString());
+        tempDir.createDirectory();
+
+        setParam(apvts, "ACTIVITY", 0.88f);
+        setParam(apvts, "MIX", 0.33f);
+        setParam(apvts, "GAIN", 1.44f);
+
+        presetManager.savePreset("TestPreset1", tempDir);
+        auto presetFile = tempDir.getChildFile("TestPreset1.xml");
+        assert(presetFile.existsAsFile());
+
+        // Modify parameters to verify loading restores them
+        setParam(apvts, "ACTIVITY", 0.11f);
+        setParam(apvts, "MIX", 0.11f);
+        setParam(apvts, "GAIN", 0.5f);
+
+        assert(presetManager.loadPreset(presetFile));
+        assert(checkNear(apvts.getParameter("ACTIVITY")->getValue(), apvts.getParameter("ACTIVITY")->getNormalisableRange().convertTo0to1(0.88f), 1e-2f));
+        assert(checkNear(apvts.getParameter("MIX")->getValue(), apvts.getParameter("MIX")->getNormalisableRange().convertTo0to1(0.33f), 1e-2f));
+        assert(checkNear(apvts.getParameter("GAIN")->getValue(), apvts.getParameter("GAIN")->getNormalisableRange().convertTo0to1(1.44f), 1e-2f));
+
+        auto list = presetManager.getPresetList(tempDir);
+        assert(list.contains("TestPreset1"));
+
+        tempDir.deleteRecursively();
+        std::cout << "[PASS] Test 9: PresetManager save, load, and listing verified." << std::endl;
     }
 
     std::cout << "ALL GRANULAR ENGINE UNIT TESTS PASSED SUCCESSFULLY!" << std::endl;
