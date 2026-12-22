@@ -149,6 +149,38 @@ void CustomLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton&
     g.drawText (button.getButtonText(), bounds, juce::Justification::centredLeft, true);
 }
 
+void CustomLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
+{
+    const auto text = label.getText().trim();
+    if (text.isEmpty())
+        return;
+
+    const auto b = label.getLocalBounds().toFloat();
+    // Deterministic slight haphazard tilt per label (-0.024 .. +0.024 rad)
+    const int h = text.hashCode();
+    const float tilt = static_cast<float>((h % 7) - 3) * 0.008f;
+
+    juce::Font f(juce::FontOptions(juce::jlimit(8.5f, 10.5f, b.getHeight() * 0.56f), juce::Font::bold));
+    g.setFont(f);
+    const float textW = juce::jmin(b.getWidth() - 2.0f, f.getStringWidthFloat(text) + 12.0f);
+    const float pillH = juce::jmin(b.getHeight() - 1.0f, 16.0f);
+    const auto strip = juce::Rectangle<float>(b.getCentreX() - textW * 0.5f,
+                                              b.getCentreY() - pillH * 0.5f,
+                                              textW, pillH);
+
+    g.saveState();
+    g.addTransform(juce::AffineTransform::rotation(tilt, strip.getCentreX(), strip.getCentreY()));
+    g.setColour(juce::Colour(0x77000000));
+    g.fillRoundedRectangle(strip.translated(0.8f, 1.3f), 1.5f);
+    g.setColour(juce::Colour(0xff0d0f12));
+    g.fillRoundedRectangle(strip, 1.5f);
+    g.setColour(juce::Colours::white.withAlpha(0.14f));
+    g.drawRoundedRectangle(strip, 1.5f, 0.6f);
+    g.setColour(juce::Colour(0xfff8fafc));
+    g.drawText(text, strip, juce::Justification::centred, false);
+    g.restoreState();
+}
+
 CustomLookAndFeel::CustomLookAndFeel() {
     setColour (juce::Slider::rotarySliderFillColourId, Colors::appleBlue);
     setColour (juce::Slider::rotarySliderOutlineColourId, Colors::puttyGrey.darker(0.3f));
@@ -354,10 +386,11 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
 
     auto setupVisLabel = [&](juce::Label& l, const juce::String& text) {
         addAndMakeVisible(l);
+        l.setLookAndFeel(&customLookAndFeel);
         l.setText(text.toUpperCase(), juce::dontSendNotification);
         l.setJustificationType(juce::Justification::centred);
-        l.setFont(juce::FontOptions("Courier", 13.0f, juce::Font::bold));
-        l.setColour(juce::Label::textColourId, juce::Colour(0xFF222222));
+        l.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        l.setColour(juce::Label::textColourId, juce::Colour(0xFFF8FAFC));
     };
 
     setupVisLabel(filterVisLabel, "Spectrum");
@@ -368,10 +401,11 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
         addAndMakeVisible (s); s.setName (name); s.setLookAndFeel (&customLookAndFeel);
         s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        addAndMakeVisible (l); l.setText (name.toUpperCase(), juce::dontSendNotification);
+        addAndMakeVisible (l); l.setLookAndFeel (&customLookAndFeel);
+        l.setText (name.toUpperCase(), juce::dontSendNotification);
         l.setJustificationType (juce::Justification::centred); 
-        l.setFont (juce::FontOptions ("Courier", 13.0f, juce::Font::bold));
-        l.setColour(juce::Label::textColourId, juce::Colour(0xFF222222));
+        l.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+        l.setColour(juce::Label::textColourId, juce::Colour(0xFFF8FAFC));
     };
 
     setupKnob (activitySlider, activityLabel, "Activity");
@@ -791,87 +825,102 @@ void PitchVisualizer::paint(juce::Graphics& g) {
 }
 
 void DensityMeter::paint(juce::Graphics& g) {
-    using C = CustomLookAndFeel::Colors;
     auto bounds = getLocalBounds().toFloat();
-    
-    // 0. Protrusion Shadow (Outer)
+
+    // 0. Protrusion Shadow
     for (int i = 1; i <= 4; ++i) {
-        g.setColour(juce::Colours::black.withAlpha(0.12f / (float)i));
-        g.fillRoundedRectangle(bounds.translated(0.0f, (float)i * 1.0f).expanded((float)i * 0.4f), 4.0f);
+        g.setColour(juce::Colours::black.withAlpha(0.14f / (float)i));
+        g.fillRoundedRectangle(bounds.translated(0.0f, (float)i).expanded((float)i * 0.4f), 5.0f);
     }
 
-    // 1. Protruding Beveled Frame
-    juce::ColourGradient frameGrad(C::puttyGrey.brighter(0.5f), 0, 0, C::puttyGrey.darker(0.4f), 0, bounds.getHeight(), false);
-    g.setGradientFill(frameGrad);
-    g.fillRoundedRectangle(bounds, 4.0f);
-    
-    // Shiny Top Highlight
-    g.setColour(juce::Colours::white.withAlpha(0.6f));
-    g.drawRoundedRectangle(bounds.reduced(0.5f), 4.0f, 1.0f);
+    // 1. Machined Dark Gunmetal Bezel + 4 Corner Screws
+    juce::ColourGradient bezelGrad(juce::Colour(0xff2d333b), 0, 0, juce::Colour(0xff14171c), 0, bounds.getHeight(), false);
+    g.setGradientFill(bezelGrad);
+    g.fillRoundedRectangle(bounds, 5.0f);
+    g.setColour(juce::Colours::white.withAlpha(0.28f));
+    g.drawRoundedRectangle(bounds.reduced(0.6f), 5.0f, 1.0f);
 
-    // 2. Paper Surface (Slightly reduced to show the frame edge)
-    auto inner = bounds.reduced(6);
-    auto paperCol = juce::Colour(0xFFEEE5CC);
-    g.setColour(paperCol);
-    g.fillRoundedRectangle(inner, 2.0f);
-    
-    // Subtle shadow around the paper to sit it into the frame
-    g.setColour(juce::Colours::black.withAlpha(0.15f));
-    g.drawRoundedRectangle(inner, 2.0f, 1.0f);
-
-    auto arcBounds = inner.reduced(10).translated(0, 15);
-    float centerX = arcBounds.getCentreX();
-    float centerY = arcBounds.getBottom() + 12;
-    float outerRad = arcBounds.getWidth() * 0.75f;
-    
-    // 3. The Scale Arc
-    juce::Path arc;
-    arc.addCentredArc(centerX, centerY, outerRad, outerRad, 0.0f, -juce::MathConstants<float>::pi * 0.35f, juce::MathConstants<float>::pi * 0.35f, true);
-    g.setColour(juce::Colours::black.withAlpha(0.6f));
-    g.strokePath(arc, juce::PathStrokeType(1.5f));
-    
-    // Label
-    g.setColour(juce::Colours::black.withAlpha(0.4f));
-    g.setFont(juce::FontOptions ("Courier", 13.0f, juce::Font::bold));
-    g.drawText("DENSITY", inner.removeFromBottom(25), juce::Justification::centred);
-    
-    // Ticks
-    for (int i = 0; i <= 10; ++i) {
-        float angle = -juce::MathConstants<float>::pi * 0.35f + (float)i/10.0f * juce::MathConstants<float>::pi * 0.7f;
-        auto pivot = juce::Point<float>(centerX, centerY);
-        auto p1 = pivot.getPointOnCircumference(outerRad, angle);
-        auto p2 = pivot.getPointOnCircumference(outerRad + 6.0f, angle);
-        g.setColour(i > 7 ? juce::Colours::red : juce::Colours::black);
-        g.drawLine(p1.x, p1.y, p2.x, p2.y, 1.5f);
+    for (auto pt : { juce::Point<float>(bounds.getX() + 6.0f, bounds.getY() + 6.0f),
+                     juce::Point<float>(bounds.getRight() - 6.0f, bounds.getY() + 6.0f),
+                     juce::Point<float>(bounds.getX() + 6.0f, bounds.getBottom() - 6.0f),
+                     juce::Point<float>(bounds.getRight() - 6.0f, bounds.getBottom() - 6.0f) }) {
+        g.setColour(juce::Colour(0xff6b7280));
+        g.fillEllipse(pt.x - 2.3f, pt.y - 2.3f, 4.6f, 4.6f);
+        g.setColour(juce::Colour(0xff111827));
+        g.drawLine(pt.x - 1.5f, pt.y, pt.x + 1.5f, pt.y, 0.9f);
     }
-    
-    // 4. The Needle
-    float activeCount = audioProcessor.getGranularEngine().getActiveGrainCount();
-    // Maximum capacity is now 256
-    float maxGrains = 256.0f; 
-    float norm = juce::jlimit(0.0f, 1.0f, activeCount / maxGrains);
-    float needleAngle = -juce::MathConstants<float>::pi * 0.35f + norm * juce::MathConstants<float>::pi * 0.7f;
-    
-    auto needlePivot = juce::Point<float>(centerX, centerY);
-    auto needleTip = needlePivot.getPointOnCircumference(outerRad * 0.96f, needleAngle);
-    
-    // Needle Shadow
-    g.setColour(juce::Colours::black.withAlpha(0.25f));
-    g.drawLine(needlePivot.x + 1.5f, needlePivot.y - 13.5f, needleTip.x + 1.5f, needleTip.y + 1.5f, 2.0f);
-    
-    // Main Needle Body
-    g.setColour(juce::Colours::red.darker(0.2f));
-    g.drawLine(needlePivot.x, needlePivot.y - 15.0f, needleTip.x, needleTip.y, 2.0f);
-    
-    // Needle Hub
-    g.setColour(juce::Colours::black);
-    g.fillEllipse(needlePivot.x - 5, needlePivot.y - 20, 10, 10);
-    g.setColour(C::puttyGrey);
-    g.fillEllipse(needlePivot.x - 2, needlePivot.y - 17, 4, 4);
+
+    // 2. Warm Amber Backlit VU Meter Face
+    auto inner = bounds.reduced(9.0f);
+    juce::ColourGradient bulbGrad(juce::Colour(0xfffff3c4), inner.getCentreX(), inner.getBottom(),
+                                  juce::Colour(0xffe5c98b), inner.getCentreX(), inner.getY(), true);
+    g.setGradientFill(bulbGrad);
+    g.fillRoundedRectangle(inner, 3.0f);
+    g.setColour(juce::Colours::black.withAlpha(0.45f));
+    g.drawRoundedRectangle(inner, 3.0f, 1.2f);
+
+    auto arcBounds = inner.reduced(12.0f).translated(0.0f, 16.0f);
+    const float centerX = arcBounds.getCentreX();
+    const float centerY = arcBounds.getBottom() + 14.0f;
+    const float outerRad = arcBounds.getWidth() * 0.72f;
+    const float startAng = -juce::MathConstants<float>::pi * 0.34f;
+    const float endAng   =  juce::MathConstants<float>::pi * 0.34f;
+    const float redSplit = startAng + 0.75f * (endAng - startAng);
+
+    // 3. Scale Arc (black normal + red overload zone)
+    juce::Path normalArc, redArc;
+    normalArc.addCentredArc(centerX, centerY, outerRad, outerRad, 0.0f, startAng, redSplit, true);
+    redArc.addCentredArc(centerX, centerY, outerRad, outerRad, 0.0f, redSplit, endAng, true);
+    g.setColour(juce::Colour(0xff1f2937));
+    g.strokePath(normalArc, juce::PathStrokeType(1.6f));
+    g.setColour(juce::Colour(0xffdc2626));
+    g.strokePath(redArc, juce::PathStrokeType(2.8f));
+
+    // Major/minor ticks + numeric labels (0, 25, 50, 75, 100)
+    const juce::Point<float> pivot(centerX, centerY);
+    g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+    for (int i = 0; i <= 20; ++i) {
+        const float u = static_cast<float>(i) / 20.0f;
+        const float angle = startAng + u * (endAng - startAng);
+        const bool major = (i % 5 == 0);
+        const auto p1 = pivot.getPointOnCircumference(outerRad, angle);
+        const auto p2 = pivot.getPointOnCircumference(outerRad + (major ? 7.5f : 4.0f), angle);
+        g.setColour(u >= 0.75f ? juce::Colour(0xffdc2626) : juce::Colour(0xff1f2937));
+        g.drawLine(p1.x, p1.y, p2.x, p2.y, major ? 1.6f : 0.9f);
+        if (major) {
+            const auto ptTxt = pivot.getPointOnCircumference(outerRad - 11.0f, angle);
+            g.drawText(juce::String(i * 5),
+                       juce::Rectangle<float>(ptTxt.x - 11.0f, ptTxt.y - 6.0f, 22.0f, 12.0f),
+                       juce::Justification::centred, false);
+        }
+    }
+
+    // Meter Title
+    g.setColour(juce::Colour(0xff374151));
+    g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+    g.drawText("GRAIN DENSITY %", inner.withTrimmedBottom(20.0f).removeFromBottom(16.0f), juce::Justification::centred);
+
+    // 4. Needle
+    const float activeCount = audioProcessor.getGranularEngine().getActiveGrainCount();
+    const float norm = juce::jlimit(0.0f, 1.0f, activeCount / 256.0f);
+    const float needleAngle = startAng + norm * (endAng - startAng);
+    const auto needleTip = pivot.getPointOnCircumference(outerRad * 0.98f, needleAngle);
+    const auto needleBase = pivot.getPointOnCircumference(14.0f, needleAngle);
+
+    g.setColour(juce::Colours::black.withAlpha(0.28f));
+    g.drawLine(needleBase.x + 1.5f, needleBase.y + 1.5f, needleTip.x + 1.5f, needleTip.y + 1.5f, 2.2f);
+    g.setColour(juce::Colour(0xffdc2626));
+    g.drawLine(needleBase.x, needleBase.y, needleTip.x, needleTip.y, 2.0f);
+
+    // Jewelled Pivot Hub
+    g.setColour(juce::Colour(0xff111827));
+    g.fillEllipse(pivot.x - 6.0f, pivot.y - 20.0f, 12.0f, 12.0f);
+    g.setColour(juce::Colour(0xffd4af37));
+    g.fillEllipse(pivot.x - 2.5f, pivot.y - 16.5f, 5.0f, 5.0f);
 
     // 5. Glass Lens Reflection
     juce::Path glassPath;
-    glassPath.addRoundedRectangle(inner, 2.0f);
+    glassPath.addRoundedRectangle(inner, 3.0f);
     g.saveState();
     g.reduceClipRegion(glassPath);
     

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Version.h"
+#include "helpers/PhosphorPatchJack.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #define ENABLE_ENHANCED_VISUALIZERS 1
@@ -19,6 +20,7 @@ public:
     
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                            bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+    void drawLabel (juce::Graphics& g, juce::Label& label) override;
     
     struct Colors {
         static inline const juce::Colour agedPlastic  { 0xFFC5B381 };
@@ -160,6 +162,8 @@ private:
     // Tap Tempo State
     juce::Array<double> tapTimes;
     void handleTap();
+
+    vgd_patch::PhosphorPatchJack phosphorJack_{"TO PHOSPHOR", juce::Colour(0xff00e5ff)};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CosmicRaysAudioProcessorEditor)
 };
