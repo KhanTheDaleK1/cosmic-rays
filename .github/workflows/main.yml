@@ -101,13 +101,19 @@ jobs:
       - name: Install System Dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libasound2-dev libjack-jackd2-dev \
-            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
-            libxinerama-dev libxkbcommon-dev libxrandr-dev libxrender-dev \
-            libfreetype6-dev libcurl4-openssl-dev libwebkit2gtk-4.1-dev \
-            libglu1-mesa-dev mesa-common-dev freeglut3-dev ninja-build
+          if command -v ninja >/dev/null 2>&1 && dpkg -s libasound2-dev libx11-dev libfreetype6-dev >/dev/null 2>&1; then
+            echo "Linux build dependencies already installed."
+          elif sudo -n true 2>/dev/null; then
+            sudo -n apt-get update
+            sudo -n apt-get install -y \
+              libasound2-dev libjack-jackd2-dev \
+              libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+              libxinerama-dev libxkbcommon-dev libxrandr-dev libxrender-dev \
+              libfreetype6-dev libcurl4-openssl-dev libwebkit2gtk-4.1-dev \
+              libglu1-mesa-dev mesa-common-dev freeglut3-dev ninja-build
+          else
+            echo "Skipping apt-get (no passwordless sudo); proceeding with preinstalled system packages."
+          fi
 
       - name: Install System Dependencies (macOS)
         if: runner.os == 'macOS'
@@ -142,79 +148,50 @@ jobs:
           cd build
           cpack -C Release
 
-      - name: Upload Native Installer Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact_name }}
-          path: build/*.${{ matrix.package_extension }}
-          if-no-files-found: error
-          retention-days: 1
+      - name: Upload Native Installer Directly to GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.setup.outputs.project_version }}
+          EXT: ${{ matrix.package_extension }}
+          ART_NAME: ${{ matrix.artifact_name }}
+        run: |
+          shopt -s nullglob
+          FILES=(build/*.${EXT})
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "No *.${EXT} installer produced"
+            exit 1
+          fi
+          gh release view "v${VERSION}" >/dev/null 2>&1 || gh release create "v${VERSION}" \
+            --title "Cosmic Rays Beta ${VERSION}" \
+            --notes "Automated build for version ${VERSION}" || true
+          gh release upload "v${VERSION}" "${FILES[@]}" --clobber
+          CANON=""
+          if [ "$EXT" = "pkg" ]; then CANON="CosmicRays-Darwin.pkg"; fi
+          if [ "$EXT" = "deb" ]; then CANON="CosmicRays-Linux.deb"; fi
+          if [ "$EXT" = "exe" ]; then CANON="CosmicRays-Windows.exe"; fi
+          if [ -n "$CANON" ]; then
+            cp "${FILES[0]}" "build/${CANON}"
+            gh release view latest >/dev/null 2>&1 || gh release create latest \
+              --title "Cosmic Rays Beta (Latest)" \
+              --notes "Latest build. Master Version: ${VERSION}" \
+              --prerelease || true
+            gh release upload latest "build/${CANON}" --clobber
+            gh release edit latest --title "Cosmic Rays Beta (Latest)" --notes "Latest build. Master Version: ${VERSION}" || true
+          fi
 
-  # 3. RELEASE JOB: Publish to GitHub and Gumroad
+  # 3. RELEASE JOB: Publish to GitHub and Gumroad (no artifact-storage dependency)
   publish_release:
     name: Publish GitHub Release
     needs: [setup, build_and_package]
     runs-on: self-hosted
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: always() && needs.setup.result == 'success' && (needs.build_and_package.result == 'success') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Download All Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: Configure Bot Identity
-        run: |
-          git config --global user.name "Cosmic Rays Bot"
-          git config --global user.email "evan.t.beechem@gmail.com"
-
-      - name: Prepare Final Assets
-        env:
-          VERSION: ${{ needs.setup.outputs.project_version }}
-        run: |
-          mkdir -p release_assets
-          # Diagnostic: Check the artifact structure
-          echo "Artifact structure:"
-          ls -R artifacts || echo "Artifacts directory not found!"
-          
-          # More robust copy using find to handle naming variations and avoid multiple file errors
-          find artifacts/Windows-Installer -name "*.exe" -exec cp {} release_assets/CosmicRays-Windows.exe \; || echo "No Windows installer found"
-          find artifacts/macOS-Installer -name "*.pkg" -exec cp {} release_assets/CosmicRays-Darwin.pkg \; || echo "No macOS installer found"
-          find artifacts/Linux-Installer -name "*.deb" -exec cp {} release_assets/CosmicRays-Linux.deb \; || echo "No Linux installer found"
-          
-          # Also copy the original files for the historical release
-          find artifacts/Windows-Installer -name "*.exe" -exec cp {} release_assets/ \; || true
-          find artifacts/macOS-Installer -name "*.pkg" -exec cp {} release_assets/ \; || true
-          find artifacts/Linux-Installer -name "*.deb" -exec cp {} release_assets/ \; || true
-
-      - name: Create Versioned Release
+      - name: Verify Release Assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.setup.outputs.project_version }}
         run: |
-          shopt -s nullglob
-          ASSETS=(release_assets/*.exe release_assets/*.pkg release_assets/*.deb)
-          gh release create "v${VERSION}" \
-            --title "Cosmic Rays Beta ${VERSION}" \
-            --notes "Automated build for version ${VERSION}" \
-            "${ASSETS[@]}" || echo "Versioned release might have failed (perhaps tag already exists)"
-
-      - name: Nuke and Recreate Latest Release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.setup.outputs.project_version }}
-        run: |
-          shopt -s nullglob
-          ASSETS=(release_assets/CosmicRays-*)
-          gh release delete latest -y --cleanup-tag || true
-          sleep 5
-          gh release create latest \
-            --title "Cosmic Rays Beta (Latest)" \
-            --notes "Latest build. Master Version: ${VERSION}" \
-            --prerelease \
-            "${ASSETS[@]}"
+          gh release view "v${VERSION}" --json assets --jq '.assets[].name'
 
   # 4. GUMROAD JOB: Sync the latest files to Gumroad
   sync_to_gumroad:
