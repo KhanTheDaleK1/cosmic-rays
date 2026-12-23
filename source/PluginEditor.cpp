@@ -489,17 +489,18 @@ void CosmicRaysAudioProcessorEditor::createPlasticTexture()
     drawWalnut (0.0f, 16.0f, 1971);
     drawWalnut (static_cast<float>(w) - 16.0f, 16.0f, 1976);
 
-    // 2. Scuffed Brushed-Steel Slate Faceplate
+    // 2. Scuffed Brushed-Steel Blurple Faceplate (matching Tape Echo's tinted steel depth)
     const juce::Rectangle<float> face (16.0f, 0.0f, static_cast<float>(w) - 32.0f, static_cast<float>(h));
-    juce::ColourGradient faceGrad (juce::Colour (0xff21262d), face.getX(), 0.0f,
-                                   juce::Colour (0xff12161c), face.getRight(), static_cast<float>(h), false);
+    juce::ColourGradient faceGrad (juce::Colour (0xff262040), face.getX(), 0.0f,
+                                   juce::Colour (0xff121022), face.getRight(), static_cast<float>(h), false);
+    faceGrad.addColour (0.45, juce::Colour (0xff1b1833));
     g.setGradientFill (faceGrad);
     g.fillRect (face);
 
     juce::Random rng (808);
     for (int y = 0; y < h; y += 2)
     {
-        g.setColour ((rng.nextFloat() > 0.5f) ? juce::Colour (0x07e2e8f0) : juce::Colour (0x0a000000));
+        g.setColour ((rng.nextFloat() > 0.5f) ? juce::Colour (0x0aa5b4fc) : juce::Colour (0x0d000000));
         g.drawLine (face.getX() + rng.nextFloat() * (face.getWidth() * 0.2f), static_cast<float>(y),
                     face.getRight() - rng.nextFloat() * (face.getWidth() * 0.2f), static_cast<float>(y), 0.8f);
     }
@@ -1309,7 +1310,7 @@ void CosmicRaysAudioProcessorEditor::updatePresetList()
 
 void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
     using C = CustomLookAndFeel::Colors;
-    g.fillAll (juce::Colour (0xff12161c));
+    g.fillAll (juce::Colour (0xff17142b));
     auto bounds = getLocalBounds().toFloat();
     if (plasticTexture.isValid()) {
         g.setOpacity (1.0f);
