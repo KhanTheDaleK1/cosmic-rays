@@ -598,7 +598,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     setupKnob (jitterSlider, jitterLabel, "Jitter");
     setupKnob (revProbSlider, revProbLabel, "RevProb");
 
-    addAndMakeVisible (windowTypeBox); windowTypeBox.addItemList ({"AUTO", "SINE", "TRI", "SAW", "SQUARE", "RAND", "HANN", "HAMMING", "GAUSS", "RECT"}, 1);
+    addAndMakeVisible (windowTypeBox); windowTypeBox.addItemList ({"SINE", "TRI", "SAW", "SQUARE", "RAND", "HANN", "HAMMING", "GAUSS", "RECT"}, 1);
     windowTypeBox.setLookAndFeel(&customLookAndFeel);
 
     addAndMakeVisible (timeBox); timeBox.setText ("TIME / SUBDIV");
@@ -661,32 +661,35 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     addChildComponent (updateButton); updateButton.setButtonText ("UPDATE!");
     updateButton.setLookAndFeel(&customLookAndFeel);
     
-    juce::Thread::launch([this]() {
+    const auto alive = aliveFlag_;
+    CosmicRaysAudioProcessorEditor* rawThis = this;
+    juce::Thread::launch([alive, rawThis, ver = currentVersion]() {
         juce::URL url("https://api.github.com/repos/KhanTheDaleK1/cosmic-rays/releases/latest");
         auto jsonString = url.readEntireTextStream();
+        if (!alive->load(std::memory_order_acquire))
+            return;
         auto json = juce::JSON::parse (jsonString);
         
         if (json.isObject()) {
             auto latestTag = json["tag_name"].toString();
             auto cleanTag = latestTag.startsWith("v") ? latestTag.substring(1) : latestTag;
             
-            // --- Robust Version Comparison ---
-            // Compares timestamps formatted as dd.mm.yyyy-tttt
             auto parseVersion = [](const juce::String& v) -> int64_t {
                 auto parts = juce::StringArray::fromTokens(v.replace("-", "."), ".", "");
                 if (parts.size() < 4) return 0;
-                // Rearrange to yyyymmddtttt for linear integer comparison
                 juce::String linear = parts[2] + parts[1] + parts[0] + parts[3];
                 return linear.getLargeIntValue();
             };
 
-            if (cleanTag.isNotEmpty() && parseVersion(cleanTag) > parseVersion(currentVersion)) {
-                juce::MessageManager::callAsync([this, cleanTag]() { 
-                    updateButton.setVisible(true); 
-                    updateButton.onClick = [this, cleanTag]() {
-                        updateOverlay.setLatestVersion(cleanTag);
-                        updateOverlay.setVisible(true);
-                        updateOverlay.toFront(true);
+            if (cleanTag.isNotEmpty() && parseVersion(cleanTag) > parseVersion(ver)) {
+                juce::MessageManager::callAsync([alive, rawThis, cleanTag]() {
+                    if (!alive->load(std::memory_order_acquire))
+                        return;
+                    rawThis->updateButton.setVisible(true); 
+                    rawThis->updateButton.onClick = [rawThis, cleanTag]() {
+                        rawThis->updateOverlay.setLatestVersion(cleanTag);
+                        rawThis->updateOverlay.setVisible(true);
+                        rawThis->updateOverlay.toFront(true);
                     };
                 });
             }
@@ -765,11 +768,12 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
 }
 
 CosmicRaysAudioProcessorEditor::~CosmicRaysAudioProcessorEditor() {
+    if (aliveFlag_)
+        aliveFlag_->store(false, std::memory_order_release);
     stopTimer();
-    for (auto* s : {&activitySlider, &repeatsSlider, &filterSlider, &spaceSlider, &mixSlider, &loopLevelSlider, &gainSlider, &modRateSlider, &modDepthSlider, &spraySlider, &spreadSlider, &jitterSlider, &revProbSlider})
-        s->setLookAndFeel(nullptr);
-    algoBox.setLookAndFeel(nullptr); looperModeBox.setLookAndFeel(nullptr);
-    windowTypeBox.setLookAndFeel(nullptr);
+    for (auto* c : getChildren())
+        c->setLookAndFeel(nullptr);
+    setLookAndFeel(nullptr);
 }
 
 bool CosmicRaysAudioProcessorEditor::keyPressed (const juce::KeyPress& key) {
@@ -883,7 +887,6 @@ void FilterVisualizer::paint(juce::Graphics& g) {
     float outputPeak = audioProcessor.getGranularEngine().getOutputFollower();
     
     // Smooth and ARTIFICIALLY BOOST for display (log-style scaling)
-    static float smoothedPeak = 0.0f;
     smoothedPeak = smoothedPeak * 0.7f + outputPeak * 0.3f;
     
     // Use square root to bring up low levels visually (Display Gain)
@@ -978,7 +981,7 @@ void PitchVisualizer::paint(juce::Graphics& g) {
     if (numSamples > 0) {
         for (auto& grain : grains) {
             if (grain.active) {
-                float octave = std::log2(grain.currentSpeed);
+                float octave = std::log2(juce::jmax(0.01f, grain.currentSpeed));
                 // X position based on actual buffer size
                 float xNorm = grain.currentPos / (float)numSamples;
                 float x = inner.getX() + xNorm * inner.getWidth();
@@ -1305,7 +1308,7 @@ void CosmicRaysAudioProcessorEditor::updatePresetList()
     for (int i = 0; i < presets.size(); ++i) {
         presetBox.addItem(presets[i].name, i + 1);
     }
-    if (presets.size() > 0) presetBox.setSelectedId(1, juce::sendNotification);
+    if (presets.size() > 0) presetBox.setSelectedId(1, juce::dontSendNotification);
 }
 
 void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {

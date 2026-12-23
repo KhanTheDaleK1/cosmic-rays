@@ -151,7 +151,6 @@ void CosmicRaysAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         buffer.clear (i, 0, buffer.getNumSamples());
 
     granularEngine.processBlock(buffer, apvts);
-    visualiser.pushBuffer(buffer);
 }
 
 bool CosmicRaysAudioProcessor::hasEditor() const { return true; }
@@ -161,7 +160,8 @@ void CosmicRaysAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
+    if (xml != nullptr)
+        copyXmlToBinary (*xml, destData);
 }
 
 void CosmicRaysAudioProcessor::setStateInformation (const void* data, int sizeInBytes)

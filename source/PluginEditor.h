@@ -48,6 +48,7 @@ public:
     void paint(juce::Graphics& g) override;
 private:
     CosmicRaysAudioProcessor& audioProcessor;
+    float smoothedPeak = 0.0f;
 };
 
 class PitchVisualizer : public juce::Component {
@@ -173,6 +174,7 @@ private:
     juce::Array<double> tapTimes;
     void handleTap();
 
+    std::shared_ptr<std::atomic<bool>> aliveFlag_ = std::make_shared<std::atomic<bool>>(true);
     vgd_patch::PhosphorPatchJack phosphorJack_{"TO PHOSPHOR", juce::Colour(0xff00e5ff)};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CosmicRaysAudioProcessorEditor)

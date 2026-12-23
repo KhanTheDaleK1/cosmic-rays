@@ -192,6 +192,8 @@ private:
     
     Helpers helpers;
     int recordedSamples = 0;
+    float prevEnv = 0.0f;
+    int lastStep = 0;
     BufferReaders bufferReaders;
     VisualizerState visualizerState;
 };

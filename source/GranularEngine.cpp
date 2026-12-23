@@ -151,7 +151,6 @@ void GranularEngine::updateEnvelopeFollower(const juce::AudioBuffer<float>& buff
         peak = std::max(peak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
     float alpha = peak > envFollower ? 0.05f : 0.001f; 
     envFollower = alpha * peak + (1.0f - alpha) * envFollower;
-    static float prevEnv = 0.0f; 
     transientDetected = (envFollower > 0.05f && (envFollower - prevEnv) > 0.02f); 
     prevEnv = envFollower;
 }
@@ -219,7 +218,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             else if (mode == 2) g.velocity = 2.0f;                             
             else { 
                 float ss[] = { 0.5f, 1.0f, 2.0f }; 
-                g.velocity = ss[(int)(dist(rng) * 3.0f)];                     
+                g.velocity = ss[juce::jmin(2, (int)(dist(rng) * 3.0f))];                     
             }
             g.targetVelocity = g.velocity; 
             g.length = lenBase * (0.8f + repeats * 4.0f);
@@ -240,7 +239,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             }
             else {
                 float choices[] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
-                g.velocity = choices[(int)(dist(rng) * 6.0f)];
+                g.velocity = choices[juce::jmin(5, (int)(dist(rng) * 6.0f))];
             }
             g.targetVelocity = g.velocity;
         }
@@ -267,7 +266,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             else if (mode == 2) g.velocity = (dist(rng) < 0.6f) ? 2.0f : 1.0f; 
             else {
                 float ss[] = { 0.5f, 1.0f, 2.0f };
-                g.velocity = ss[(int)(dist(rng) * 3.0f)]; 
+                g.velocity = ss[juce::jmin(2, (int)(dist(rng) * 3.0f))]; 
             }
             g.targetVelocity = g.velocity;
             g.filterCutoff = 0.5f + (1.0f - activity) * 0.4f;
@@ -294,7 +293,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             else if (mode == 2) g.velocity = 2.0f; 
             else {
                 float ss[] = { 0.5f, 1.0f, 2.0f, 4.0f };
-                g.velocity = ss[(int)(dist(rng) * 4.0f)]; 
+                g.velocity = ss[juce::jmin(3, (int)(dist(rng) * 4.0f))]; 
             }
             g.targetVelocity = g.velocity;
             g.windowType = 2; 
@@ -340,7 +339,6 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
                 g.velocity = seq[stepCount % 4];
             }
             else {
-                static int lastStep = 0;
                 lastStep = juce::jlimit(0, 7, lastStep + (dist(rng) < 0.5f ? -1 : 1));
                 float scales[] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 4.0f };
                 g.velocity = scales[lastStep];
@@ -541,21 +539,37 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             for (int k = 0; k < batchSize; ++k)
             {
                 auto& g = grains[activeIndices[batchIdx + k]];
-                float phase = g.age / g.length;
-                float window = 0.5f * (1.0f - std::cos(juce::MathConstants<float>::twoPi * phase));
+                const float phase = juce::jlimit(0.0f, 1.0f, g.age / juce::jmax(1.0f, g.length));
+                float window = 1.0f;
+                switch (g.windowType) {
+                    case 0: window = std::sin(juce::MathConstants<float>::pi * phase); break; // Sine
+                    case 1: window = 1.0f - std::abs(2.0f * phase - 1.0f); break; // Tri
+                    case 2: window = 1.0f - phase; break; // Saw
+                    case 3: window = (phase < 0.85f) ? 1.0f : 0.0f; break; // Square
+                    case 6: window = 0.54f - 0.46f * std::cos(juce::MathConstants<float>::twoPi * phase); break; // Hamming
+                    case 7: { const float x = (phase - 0.5f) / 0.2f; window = std::exp(-0.5f * x * x); break; } // Gaussian
+                    case 8: window = 1.0f; break; // Rect
+                    case 4: // Rand/Hann fallback
+                    case 5:
+                    default: window = 0.5f * (1.0f - std::cos(juce::MathConstants<float>::twoPi * phase)); break;
+                }
                 
                 float gainL = window * (1.0f - g.pan), gainR = window * g.pan;
                 winSumL += gainL; winSumR += gainR;
 
-                float sL = outL4[k] * gainL;
-                float sR = outR4[k] * gainR;
+                const float inL = std::isfinite(outL4[k]) ? outL4[k] : 0.0f;
+                const float inR = std::isfinite(outR4[k]) ? outR4[k] : 0.0f;
+                float sL = inL * gainL;
+                float sR = inR * gainR;
 
                 auto& states = grainFilters[activeIndices[batchIdx + k]];
                 float lpAlpha = g.filterCutoff;
                 states[0].y1 = states[0].y1 + lpAlpha * (sL - states[0].y1);
+                if (!std::isfinite(states[0].y1)) states[0].y1 = 0.0f;
                 sL = states[0].y1 * g.brightness;
                 if (numChannels > 1) {
                     states[1].y1 = states[1].y1 + lpAlpha * (sR - states[1].y1);
+                    if (!std::isfinite(states[1].y1)) states[1].y1 = 0.0f;
                     sR = states[1].y1 * g.brightness;
                 }
 
@@ -564,9 +578,11 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
 
                 activeGrainsThisSample++;
                 
-                g.velocity += g.acceleration; 
-                g.currentSpeed = g.velocity;
-                g.currentPos += g.reverse ? -g.velocity : g.velocity;
+                g.velocity += g.acceleration;
+                const float jitterRatio = (g.startSpeed > 0.0f && std::isfinite(g.startSpeed)) ? g.startSpeed : 1.0f;
+                const float effSpeed = g.velocity * jitterRatio;
+                g.currentSpeed = effSpeed;
+                g.currentPos += g.reverse ? -effSpeed : effSpeed;
 
                 if (g.currentPos < 0.0f) g.currentPos += (float)maxDelaySamples;
                 else if (g.currentPos >= (float)maxDelaySamples) g.currentPos -= (float)maxDelaySamples;
