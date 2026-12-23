@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include "PresetManager.h"
 
 // Platform-specific headers for memory usage reporting
 #if JUCE_MAC
@@ -374,15 +375,15 @@ void UpdateOverlayComponent::run() {
  */
 void CosmicRaysAudioProcessorEditor::createPlasticTexture()
 {
-    plasticTexture = juce::Image(juce::Image::ARGB, getWidth(), getHeight(), true);
+    plasticTexture = juce::Image(juce::Image::ARGB, juce::jmax(1, getWidth()), juce::jmax(1, getHeight()), true);
     juce::Graphics g(plasticTexture);
     juce::Random r;
 
     // Generate 15,000 tiny highlight/shadow blobs for a deep orange-peel look
     for (int i = 0; i < 15000; ++i)
     {
-        float x = r.nextFloat() * getWidth();
-        float y = r.nextFloat() * getHeight();
+        float x = r.nextFloat() * (float)plasticTexture.getWidth();
+        float y = r.nextFloat() * (float)plasticTexture.getHeight();
         float size = 1.0f + r.nextFloat() * 3.0f;
         float alpha = 0.04f + r.nextFloat() * 0.06f;
         
@@ -396,11 +397,19 @@ void CosmicRaysAudioProcessorEditor::createPlasticTexture()
 }
 
 CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioProcessor& p)
-    : AudioProcessorEditor (&p), currentVersion(PROJECT_VERSION_STRING), audioProcessor (p), filterVis(p), pitchVis(p), densityMeter(p), waveformVis(p), helpOverlay(currentVersion)
+    : AudioProcessorEditor (&p), currentVersion(PROJECT_VERSION_STRING), audioProcessor (p), filterVis(p), pitchVis(p), densityMeter(p), waveformVis(p), helpOverlay(currentVersion), presetManager(std::make_unique<PresetManager>(p.apvts))
 {
     addAndMakeVisible(audioProcessor.visualiser);
     audioProcessor.visualiser.setColours(CustomLookAndFeel::Colors::scopeBg, CustomLookAndFeel::Colors::phosphorGreen.withAlpha(0.7f));
     addAndMakeVisible(filterVis); addAndMakeVisible(pitchVis); addAndMakeVisible(densityMeter); addAndMakeVisible(waveformVis); addAndMakeVisible(phosphorJack_); addChildComponent(helpOverlay); addChildComponent(updateOverlay);
+    addAndMakeVisible(presetBox);
+    presetBox.setLookAndFeel(&customLookAndFeel);
+    auto presets = PresetManager::getFactoryPresets();
+    for (int i = 0; i < presets.size(); ++i) presetBox.addItem(presets[i].name, i + 1);
+    presetBox.onChange = [this]() {
+        auto presetName = presetBox.getText();
+        PresetManager::loadFactoryPreset(audioProcessor.apvts, presetName);
+    };
 
     auto setupVisLabel = [&](juce::Label& l, const juce::String& text) {
         addAndMakeVisible(l);
@@ -495,6 +504,10 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     feedbackButton.onClick = []() { 
         juce::URL("https://github.com/KhanTheDaleK1/cosmic-rays/issues").launchInDefaultBrowser(); 
     };
+
+    addAndMakeVisible (panicButton); panicButton.setButtonText ("PANIC");
+    panicButton.setColour(juce::TextButton::buttonColourId, juce::Colours::red);
+    panicButton.onClick = [this]() { audioProcessor.getGranularEngine().panic(); };
 
     addChildComponent (updateButton); updateButton.setButtonText ("UPDATE!");
     updateButton.setLookAndFeel(&customLookAndFeel);
@@ -1344,6 +1357,7 @@ void CosmicRaysAudioProcessorEditor::resized() {
     auto globalRow = footerRight.reduced(5, 10);
     killDryButton.setBounds (globalRow.removeFromLeft(90));
     trailsButton.setBounds (globalRow.removeFromLeft(90));
+    panicButton.setBounds(globalRow.removeFromLeft(90));
 
     helpOverlay.setBounds(getLocalBounds().reduced(40, 60));
     updateOverlay.setBounds(getLocalBounds().reduced(100, 150));

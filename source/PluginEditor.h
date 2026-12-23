@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Version.h"
+#include "PresetManager.h"
 #include "helpers/PhosphorPatchJack.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -130,10 +131,10 @@ private:
     juce::Slider activitySlider, repeatsSlider, filterSlider, spaceSlider, mixSlider, loopLevelSlider, gainSlider;
     juce::Slider modRateSlider, modDepthSlider, spraySlider, spreadSlider;
     juce::Slider jitterSlider, revProbSlider;
-    juce::ComboBox algoBox, looperModeBox, windowTypeBox;
+    juce::ComboBox algoBox, looperModeBox, windowTypeBox, presetBox;
     juce::GroupComponent looperBox, timeBox, shapeBox;
     juce::TextButton helpButton, shiftButton, tapButton, looperRecButton, looperOdubButton, freezeButton; 
-    juce::TextButton undoButton, redoButton, feedbackButton, updateButton;
+    juce::TextButton undoButton, redoButton, feedbackButton, updateButton, panicButton;
     juce::TextButton quantizeButton, reverseButton;
     juce::TextButton time1_4Button, time1_2Button, time1xButton, time2xButton, time4xButton, time8xButton;
     juce::TextButton shapeAButton, shapeBButton, shapeCButton, shapeDButton;
@@ -151,6 +152,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> jitterAttach, revProbAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> algoAttach, looperModeAttach, windowTypeAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> quantizeAttach, reverseAttach, freezeAttach, looperRecAttach, looperOdubAttach, killDryAttach, trailsAttach;
+
+    std::unique_ptr<PresetManager> presetManager;
 
     bool isFineMode = false;
     void updateLabels();

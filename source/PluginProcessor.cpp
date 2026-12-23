@@ -125,7 +125,11 @@ bool CosmicRaysAudioProcessor::isBusesLayoutSupported (const BusesLayout& layout
         return false;
 
    #if ! JucePlugin_IsSynth
-    if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
+    const auto inSet = layouts.getMainInputChannelSet();
+    const auto outSet = layouts.getMainOutputChannelSet();
+    if (inSet != juce::AudioChannelSet::mono() && inSet != juce::AudioChannelSet::stereo())
+        return false;
+    if (inSet == juce::AudioChannelSet::stereo() && outSet == juce::AudioChannelSet::mono())
         return false;
    #endif
 
@@ -141,7 +145,9 @@ void CosmicRaysAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     auto totalNumInputChannels  = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
 
-    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
+    if (totalNumInputChannels == 1 && totalNumOutputChannels >= 2)
+        buffer.copyFrom (1, 0, buffer, 0, 0, buffer.getNumSamples());
+    for (auto i = std::max(totalNumInputChannels, 2); i < totalNumOutputChannels; ++i)
         buffer.clear (i, 0, buffer.getNumSamples());
 
     granularEngine.processBlock(buffer, apvts);

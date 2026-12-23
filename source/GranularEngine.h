@@ -56,7 +56,14 @@ public:
      * Main processing loop called by the AudioProcessor.
      */
     void processBlock(juce::AudioBuffer<float>& buffer, juce::AudioProcessorValueTreeState& apvts);
-
+    
+    /**
+     * Panic / All-Notes-Off: immediately clear all buffers, stop all grains,
+     * and reset engine state for audio safety.
+     * Safe to call from any thread (audio thread or message thread).
+     */
+    void panic();
+    
     // Visualizer API
     struct VisualizerState {
         std::vector<float> scopeBuffer;
@@ -130,6 +137,7 @@ private:
     float currentActiveGrainCount = 0.0f;
     float interruptGate = 1.0f;
     int interruptTimer = 0;
+    std::atomic<bool> panicRequested { false };
 
     // --- Parameter Smoothing ---
     juce::LinearSmoothedValue<float> smoothActivity, smoothTime, smoothShape, smoothRepeats, 

@@ -212,7 +212,27 @@ int main(int, char*[])
         std::cout << "[PASS] Test 8: BufferReaders SIMD batch interpolation matches linear reader." << std::endl;
     }
 
-    // Test 9: Advanced Preset Manager & State Serialization
+    // Test 9: Panic functionality clears engine
+    {
+        setParam(apvts, "ACTIVITY", 1.0f);
+        engine.prepare(44100.0, 512, 2, apvts);
+        // Process a block to spawn grains
+        juce::AudioBuffer<float> testBuffer(2, 512);
+        engine.processBlock(testBuffer, apvts);
+        
+        // Assert grains are active
+        bool anyActive = false;
+        for (const auto& g : engine.getGrains()) if (g.active) anyActive = true;
+        assert(anyActive);
+        
+        engine.panic();
+        
+        // Assert grains are inactive
+        for (const auto& g : engine.getGrains()) assert(!g.active);
+        std::cout << "[PASS] Test 9: Panic clears active grains." << std::endl;
+    }
+
+    // Test 10: Advanced Preset Manager & State Serialization
     {
         PresetManager presetManager(apvts);
         auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("CosmicRaysTests_" + juce::Uuid().toString());

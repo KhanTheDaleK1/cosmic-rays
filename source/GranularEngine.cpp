@@ -8,7 +8,11 @@
 #include <cmath>
 
 GranularEngine::GranularEngine() : rng(std::random_device{}()), dist(0.0f, 1.0f) {
-    grains.resize(256); 
+    grains.resize(256);
+}
+
+void GranularEngine::panic() {
+    panicRequested.store(true);
 }
 
 void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChannels, juce::AudioProcessorValueTreeState& apvts) {
@@ -406,6 +410,14 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     wetBuffer.clear();
 
     updateEnvelopeFollower(buffer);
+    
+    if (panicRequested.exchange(false)) {
+        for (auto& g : grains) g.active = false;
+        helpers.reset();
+        delayBuffer.clear();
+        holdBuffer.clear();
+        loopBuffer.clear();
+    }
     
     // Cache Parameter Values (Atomic loads once per block - FAST)
     const float activityVal = pActivity->load();
