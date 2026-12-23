@@ -578,10 +578,10 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     freezeButton.setLookAndFeel(&customLookAndFeel);
     freezeButton.setClickingTogglesState(true); 
 
-    addAndMakeVisible (cpuLabel); cpuLabel.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::plain));
-    cpuLabel.setColour (juce::Label::textColourId, juce::Colour (0xFF444444));
-    addAndMakeVisible (ramLabel); ramLabel.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::plain));
-    ramLabel.setColour (juce::Label::textColourId, juce::Colour (0xFF444444));
+    addAndMakeVisible (cpuLabel); cpuLabel.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
+    cpuLabel.setColour (juce::Label::textColourId, juce::Colour (0xFF111111));
+    addAndMakeVisible (ramLabel); ramLabel.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
+    ramLabel.setColour (juce::Label::textColourId, juce::Colour (0xFF111111));
 
     activityAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "ACTIVITY", activitySlider);
     repeatsAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "REPEATS", repeatsSlider);
@@ -778,7 +778,7 @@ void FilterVisualizer::paint(juce::Graphics& g) {
     g.setColour(C::phosphorGreen.withAlpha(0.35f)); g.strokePath(p, juce::PathStrokeType(4.0f));
     g.setColour(C::phosphorGreen); g.strokePath(p, juce::PathStrokeType(1.5f));
 
-    g.setColour(C::phosphorGreen.withAlpha(0.8f));
+    g.setColour(juce::Colours::white);
     g.setFont(juce::FontOptions ("Courier", 11.0f, juce::Font::bold));
 #if !ENABLE_ENHANCED_VISUALIZERS
     g.drawText(juce::String(juce::roundToInt(filterKnob * 100)) + "%", inner.withTrimmedBottom(12), juce::Justification::centredBottom);
@@ -849,7 +849,7 @@ void PitchVisualizer::paint(juce::Graphics& g) {
         }
     }
 
-    g.setColour(C::phosphorGreen.withAlpha(0.8f));
+    g.setColour(juce::Colours::white);
     g.setFont(juce::FontOptions ("Courier", 11.0f, juce::Font::bold));
 #if !ENABLE_ENHANCED_VISUALIZERS
     g.drawText(juce::String(activeCount), inner.withTrimmedBottom(12), juce::Justification::centredBottom);
@@ -1026,7 +1026,7 @@ void WaveformVisualizer::paint(juce::Graphics& g) {
         g.setColour(C::phosphorGreen.withAlpha(0.6f)); g.strokePath(wavePath, juce::PathStrokeType(1.5f));
     }
 
-    g.setColour(C::phosphorGreen.withAlpha(0.8f));
+    g.setColour(juce::Colours::white);
     g.setFont(juce::FontOptions ("Courier", 11.0f, juce::Font::bold));
 #if !ENABLE_ENHANCED_VISUALIZERS
     g.drawText("BUFFER", inner.withTrimmedBottom(12), juce::Justification::centredBottom);
