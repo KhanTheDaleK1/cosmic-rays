@@ -404,12 +404,21 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     addAndMakeVisible(filterVis); addAndMakeVisible(pitchVis); addAndMakeVisible(densityMeter); addAndMakeVisible(waveformVis); addAndMakeVisible(phosphorJack_); addChildComponent(helpOverlay); addChildComponent(updateOverlay);
     addAndMakeVisible(presetBox);
     presetBox.setLookAndFeel(&customLookAndFeel);
-    auto presets = PresetManager::getFactoryPresets();
-    for (int i = 0; i < presets.size(); ++i) presetBox.addItem(presets[i].name, i + 1);
+    addAndMakeVisible(categoryBox);
+    categoryBox.setLookAndFeel(&customLookAndFeel);
+    categoryBox.addItemList({"All", "Utility", "Ambient", "Rhythmic", "Experimental", "Creative"}, 1);
+    categoryBox.setSelectedId(1, juce::dontSendNotification);
+    categoryBox.onChange = [this]() { updatePresetList(); };
+
+    updatePresetList();
+
     presetBox.onChange = [this]() {
         auto presetName = presetBox.getText();
-        PresetManager::loadFactoryPreset(audioProcessor.apvts, presetName);
+        if (presetName.isNotEmpty())
+            PresetManager::loadFactoryPreset(audioProcessor.apvts, presetName);
     };
+
+    // ... (rest of the constructor)
 
     auto setupVisLabel = [&](juce::Label& l, const juce::String& text) {
         addAndMakeVisible(l);
@@ -1146,6 +1155,17 @@ static void drawTastefulCracks(juce::Graphics& g, juce::Rectangle<float> bounds)
         float y = r.nextFloat() * bounds.getHeight();
         g.drawLine(x, y, x + 15 + r.nextFloat() * 30, y + (r.nextFloat() - 0.5f) * 8, 0.6f);
     }
+}
+
+void CosmicRaysAudioProcessorEditor::updatePresetList()
+{
+    presetBox.clear(juce::dontSendNotification);
+    auto category = categoryBox.getText();
+    auto presets = PresetManager::getFilteredFactoryPresets(category == "All" ? "" : category);
+    for (int i = 0; i < presets.size(); ++i) {
+        presetBox.addItem(presets[i].name, i + 1);
+    }
+    if (presets.size() > 0) presetBox.setSelectedId(1, juce::sendNotification);
 }
 
 void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {

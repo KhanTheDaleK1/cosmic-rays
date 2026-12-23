@@ -263,6 +263,52 @@ int main(int, char*[])
         std::cout << "[PASS] Test 9: PresetManager save, load, and listing verified." << std::endl;
     }
 
+    // Test 11: Preset Filtering
+    {
+        auto factory = PresetManager::getFactoryPresets();
+        assert(factory.size() > 0);
+
+        auto ambient = PresetManager::getFilteredFactoryPresets("Ambient");
+        assert(ambient.size() > 0);
+        for (const auto& p : ambient)
+            assert(p.category == "Ambient");
+
+        auto experimental = PresetManager::getFilteredFactoryPresets("Experimental");
+        assert(experimental.size() > 0);
+        for (const auto& p : experimental)
+            assert(p.category == "Experimental");
+
+        auto all = PresetManager::getFilteredFactoryPresets("All");
+        assert(all.size() == factory.size());
+        
+        std::cout << "[PASS] Test 11: PresetManager filtering verified." << std::endl;
+    }
+
+    // Test 11: Preset filtering by category
+    {
+        PresetManager presetManager(apvts);
+        auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("CosmicRaysTests_Filtering_" + juce::Uuid().toString());
+        tempDir.createDirectory();
+
+        presetManager.savePreset("AmbientPreset1", tempDir, "Ambient");
+        presetManager.savePreset("GlitchPreset1", tempDir, "Glitch");
+
+        auto allPresets = presetManager.getPresetList(tempDir);
+        assert(allPresets.contains("AmbientPreset1"));
+        assert(allPresets.contains("GlitchPreset1"));
+
+        auto ambientPresets = presetManager.getPresetList(tempDir, "Ambient");
+        assert(ambientPresets.contains("AmbientPreset1"));
+        assert(!ambientPresets.contains("GlitchPreset1"));
+
+        auto glitchPresets = presetManager.getPresetList(tempDir, "Glitch");
+        assert(!glitchPresets.contains("AmbientPreset1"));
+        assert(glitchPresets.contains("GlitchPreset1"));
+
+        tempDir.deleteRecursively();
+        std::cout << "[PASS] Test 11: Preset filtering by category verified." << std::endl;
+    }
+
     std::cout << "ALL GRANULAR ENGINE UNIT TESTS PASSED SUCCESSFULLY!" << std::endl;
     return 0;
 }

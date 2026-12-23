@@ -131,7 +131,7 @@ private:
     juce::Slider activitySlider, repeatsSlider, filterSlider, spaceSlider, mixSlider, loopLevelSlider, gainSlider;
     juce::Slider modRateSlider, modDepthSlider, spraySlider, spreadSlider;
     juce::Slider jitterSlider, revProbSlider;
-    juce::ComboBox algoBox, looperModeBox, windowTypeBox, presetBox;
+    juce::ComboBox algoBox, looperModeBox, windowTypeBox, presetBox, categoryBox;
     juce::GroupComponent looperBox, timeBox, shapeBox;
     juce::TextButton helpButton, shiftButton, tapButton, looperRecButton, looperOdubButton, freezeButton; 
     juce::TextButton undoButton, redoButton, feedbackButton, updateButton, panicButton;
@@ -154,6 +154,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> quantizeAttach, reverseAttach, freezeAttach, looperRecAttach, looperOdubAttach, killDryAttach, trailsAttach;
 
     std::unique_ptr<PresetManager> presetManager;
+
+    void updatePresetList();
 
     bool isFineMode = false;
     void updateLabels();

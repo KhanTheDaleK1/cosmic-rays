@@ -33,12 +33,13 @@ public:
     PresetManager(juce::AudioProcessorValueTreeState& apvtsToUse)
         : apvts(apvtsToUse) {}
 
-    void savePreset(const juce::String& presetName, const juce::File& directory)
+    void savePreset(const juce::String& presetName, const juce::File& directory, const juce::String& category = "User")
     {
         auto state = apvts.copyState();
         std::unique_ptr<juce::XmlElement> xml(state.createXml());
         if (xml != nullptr)
         {
+            xml->setAttribute("category", category);
             if (!directory.createDirectory())
             {
                 DBG("PresetManager: Failed to create directory: " + directory.getFullPathName());
@@ -98,16 +99,40 @@ public:
         }
     }
 
-    juce::StringArray getPresetList(const juce::File& directory)
+    juce::StringArray getPresetList(const juce::File& directory, const juce::String& categoryFilter = "")
     {
         juce::StringArray presets;
         foreachFile(directory, "*.xml", [&](const juce::File& f) {
-            presets.add(f.getFileNameWithoutExtension());
+            if (categoryFilter.isEmpty() || getPresetCategory(f) == categoryFilter)
+                presets.add(f.getFileNameWithoutExtension());
         });
         return presets;
     }
 
-    // Factory preset system
+    juce::String getPresetCategory(const juce::File& file)
+    {
+        juce::XmlDocument xmlDoc(file);
+        std::unique_ptr<juce::XmlElement> xml(xmlDoc.getDocumentElement());
+        if (xml != nullptr && xml->hasAttribute("category"))
+            return xml->getStringAttribute("category");
+        return "Uncategorized";
+    }
+
+    static juce::Array<PresetInfo> getFilteredFactoryPresets(const juce::String& categoryFilter = "")
+    {
+        auto all = getFactoryPresets();
+        if (categoryFilter.isEmpty() || categoryFilter == "All")
+            return all;
+        
+        juce::Array<PresetInfo> filtered;
+        for (const auto& p : all)
+        {
+            if (p.category == categoryFilter)
+                filtered.add(p);
+        }
+        return filtered;
+    }
+
     static juce::Array<PresetInfo> getFactoryPresets()
     {
         juce::Array<PresetInfo> presets;
