@@ -32,111 +32,190 @@ static double getMemoryUsageInMB() {
 }
 
 /**
- * Custom LookAndFeel implementation for the 80s aesthetic.
+ * Shared 1970s halogen filament shimmer (~7% subtle warm breathe in unison across all lamps).
+ */
+float CustomLookAndFeel::getHalogenFlicker() noexcept
+{
+    const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const float raw = 0.965f
+                    + 0.018f * static_cast<float>(std::sin(t * 5.2))
+                    + 0.010f * static_cast<float>(std::sin(t * 17.3))
+                    + 0.007f * static_cast<float>(std::cos(t * 31.7));
+    return juce::jlimit(0.91f, 1.00f, raw);
+}
+
+void CustomLookAndFeel::drawScrew (juce::Graphics& g, float cx, float cy, float r)
+{
+    g.setColour (juce::Colour (0x88000000));
+    g.fillEllipse (cx - r, cy - r + 0.8f, r * 2.0f + 0.6f, r * 2.0f + 0.6f);
+    juce::ColourGradient sg (juce::Colour (0xffe2e8f0), cx - r, cy - r,
+                             juce::Colour (0xff475569), cx + r, cy + r, false);
+    g.setGradientFill (sg);
+    g.fillEllipse (cx - r, cy - r, r * 2.0f, r * 2.0f);
+    g.setColour (juce::Colour (0xff1e293b));
+    g.drawLine (cx - r * 0.55f, cy - r * 0.35f, cx + r * 0.55f, cy + r * 0.35f, 1.3f);
+}
+
+/**
+ * Custom LookAndFeel implementation for 1970s brushed-steel & chrome hardware aesthetic.
  */
 void CustomLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
                                        float rotaryStartAngle, float rotaryEndAngle, juce::Slider& slider)
 {
-    auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (10);
-    auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) / 2.0f;
+    auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (8);
+    auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     auto centreX = bounds.getCentreX();
     auto centreY = bounds.getCentreY();
     auto toAngle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
-    
-    // Shadow
-    g.setColour (juce::Colours::black.withAlpha(0.2f));
-    g.fillEllipse (centreX - radius + 2, centreY - radius + 3, radius * 2, radius * 2);
-    
-    // Knob base
-    g.setGradientFill (juce::ColourGradient (Colors::puttyGrey.brighter(0.1f), centreX, centreY - radius,
-                                           Colors::puttyGrey.darker(0.1f), centreX, centreY + radius, false));
-    g.fillEllipse (centreX - radius, centreY - radius, radius * 2, radius * 2);
-    
-    // Rim
-    g.setColour (juce::Colours::black.withAlpha(0.3f));
-    g.drawEllipse (centreX - radius, centreY - radius, radius * 2, radius * 2, 1.2f);
-    
-    // Indicator
-    g.setColour (juce::Colour (0xFF111111));
+
+    // Outer dial tick marks
+    g.setColour (juce::Colour (0xff64748b).withAlpha (0.55f));
+    for (int i = 0; i <= 10; ++i)
+    {
+        const float a = rotaryStartAngle + (static_cast<float>(i) / 10.0f) * (rotaryEndAngle - rotaryStartAngle);
+        const float r0 = radius * 0.90f;
+        const float r1 = radius * (i % 5 == 0 ? 1.05f : 0.99f);
+        g.drawLine (centreX + std::sin(a) * r0, centreY - std::cos(a) * r0,
+                    centreX + std::sin(a) * r1, centreY - std::cos(a) * r1, i % 5 == 0 ? 1.2f : 0.8f);
+    }
+
+    // 1970s Brushed-Chrome Skirted Pot
+    const float knobR = radius * 0.80f;
+    g.setColour (juce::Colour (0x99000000));
+    g.fillEllipse (centreX - knobR + 1.2f, centreY - knobR + 2.0f, knobR * 2.0f, knobR * 2.0f);
+
+    juce::ColourGradient skirtGrad (juce::Colour (0xff2c3138), centreX, centreY - knobR,
+                                    juce::Colour (0xff0b0d10), centreX, centreY + knobR, false);
+    g.setGradientFill (skirtGrad);
+    g.fillEllipse (centreX - knobR, centreY - knobR, knobR * 2.0f, knobR * 2.0f);
+    g.setColour (juce::Colour (0xff475569));
+    g.drawEllipse (centreX - knobR, centreY - knobR, knobR * 2.0f, knobR * 2.0f, 0.9f);
+
+    // Brushed chrome top cap
+    const float capR = knobR * 0.77f;
+    juce::ColourGradient chromeGrad (juce::Colour (0xfff8fafc), centreX - capR, centreY - capR,
+                                     juce::Colour (0xff475569), centreX + capR, centreY + capR, false);
+    chromeGrad.addColour (0.30, juce::Colour (0xffcbd5e1));
+    chromeGrad.addColour (0.52, juce::Colour (0xfff1f5f9));
+    chromeGrad.addColour (0.78, juce::Colour (0xff64748b));
+    g.setGradientFill (chromeGrad);
+    g.fillEllipse (centreX - capR, centreY - capR, capR * 2.0f, capR * 2.0f);
+
+    g.setColour (juce::Colour (0xbbffffff));
+    g.drawEllipse (centreX - capR, centreY - capR, capR * 2.0f, capR * 2.0f, 0.9f);
+
+    // Indicator notch
+    g.setColour (juce::Colour (0xFF0f172a));
     juce::Path p;
-    p.addRoundedRectangle (-1.5f, -radius, 3.0f, radius * 0.4f, 1.0f);
+    p.addRoundedRectangle (-1.3f, -capR + 1.5f, 2.6f, capR * 0.56f, 1.0f);
     g.fillPath (p, juce::AffineTransform::rotation (toAngle).translated (centreX, centreY));
-    
-    // Value readout centered cleanly inside the lower half of the knob circle
-    g.setColour (juce::Colour (0xFF111111));
-    g.setFont (juce::FontOptions ("Courier", juce::jlimit (8.5f, 11.5f, radius * 0.56f), juce::Font::bold));
+
+    // Value readout centered cleanly inside the lower half of the chrome cap
+    g.setColour (juce::Colour (0xFF0f172a));
+    g.setFont (juce::FontOptions ("Courier", juce::jlimit (8.0f, 11.0f, capR * 0.62f), juce::Font::bold));
     juce::String text;
     if (slider.getName() == "Filter") text = "LPF";
     else text = slider.getComponentID().isEmpty() ? juce::String (juce::roundToInt (sliderPos * 100)) : slider.getComponentID();
-    const juce::Rectangle<float> valRect (centreX - radius, centreY + radius * 0.14f, radius * 2.0f, radius * 0.72f);
+    const juce::Rectangle<float> valRect (centreX - capR, centreY + capR * 0.14f, capR * 2.0f, capR * 0.72f);
     g.drawFittedText (text, valRect.toNearestInt(), juce::Justification::centred, 1);
 }
 
 juce::Font CustomLookAndFeel::getTextButtonFont (juce::TextButton&, int) {
-    return juce::FontOptions ("Courier", 12.0f, juce::Font::bold);
+    return juce::FontOptions ("Courier", 11.5f, juce::Font::bold);
 }
 
 void CustomLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour&,
-                                           bool, bool shouldDrawButtonAsDown)
+                                           bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
 {
-    auto bounds = button.getLocalBounds().toFloat();
-    auto isDown = shouldDrawButtonAsDown || button.getToggleState();
-    
-    // 0. The "Socket": Draw the recessed hole the button sits in.
-    // This ensures no 'black holes' appear, and gives a mechanical depth.
-    g.setColour(juce::Colours::black.withAlpha(0.4f));
-    g.fillRect(bounds.reduced(0.5f));
+    const auto b = button.getLocalBounds().toFloat();
+    const auto text = button.getButtonText();
+    const bool isOn = button.getToggleState();
+    const bool isPressed = shouldDrawButtonAsDown || isOn;
 
-    // 1. Mechanical "Shift": If the button is 'pressed', we shift the drawing down
-    // to simulate the short-travel mechanical depth.
-    auto buttonFace = bounds.reduced(1.0f);
-    if (isDown) buttonFace = buttonFace.translated(0, 1.2f); 
+    // Recessed bezel socket
+    g.setColour (juce::Colour (0xff07090b));
+    g.fillRoundedRectangle (b, 4.0f);
 
-    // 2. The Keycap Body (Sharp Edges, slight bevel)
-    // We use puttyGrey directly to ensure it NEVER turns black.
-    g.setColour(Colors::puttyGrey); 
-    g.fillRect(buttonFace);
+    auto cap = b.reduced (1.5f);
+    if (isPressed)
+        cap = cap.translated (0.0f, 0.8f);
 
-    // 3. Two-Shot Molded Edge (High-contrast border)
-    g.setColour(juce::Colours::black.withAlpha(0.6f));
-    g.drawRect(buttonFace, 1.0f);
+    const bool isUpdate = (text == "UPDATE!");
+    const juce::Colour topCol = isUpdate ? juce::Colour (0xff5c3a14)
+                              : isOn     ? juce::Colour (0xff232a32)
+                              : (shouldDrawButtonAsHighlighted ? juce::Colour (0xff313842) : juce::Colour (0xff282e36));
+    const juce::Colour botCol = isUpdate ? juce::Colour (0xff352008)
+                              : isOn     ? juce::Colour (0xff15191e)
+                              : juce::Colour (0xff191d23);
 
-    // 4. LED Indicator (Top Right Corner)
-    auto text = button.getButtonText();
-    bool shouldShowLed = (button.getClickingTogglesState() || text == "TAP") 
-                         && text != "?" && text != "BUG" && text != "UNDO" && text != "REDO" && text != "UPDATE!";
+    juce::ColourGradient capGrad (topCol, cap.getX(), cap.getY(), botCol, cap.getX(), cap.getBottom(), false);
+    g.setGradientFill (capGrad);
+    g.fillRoundedRectangle (cap, 3.0f);
 
+    // Specular top bevel
+    g.setColour (juce::Colour (isPressed ? 0x1affffff : 0x30ffffff));
+    g.drawLine (cap.getX() + 2.5f, cap.getY() + 0.8f, cap.getRight() - 2.5f, cap.getY() + 0.8f, 1.0f);
+
+    g.setColour (isUpdate ? juce::Colour (0xffd97706) : (isOn ? juce::Colour (0xff64748b) : juce::Colour (0xff3f4752)));
+    g.drawRoundedRectangle (cap, 3.0f, 1.0f);
+
+    // Unison Halogen Jewel Lamp for toggleable/tap switches
+    const bool shouldShowLed = (button.getClickingTogglesState() || text == "TAP")
+                               && text != "?" && text != "BUG" && text != "UNDO" && text != "REDO" && text != "UPDATE!";
     if (shouldShowLed)
     {
-        auto ledArea = buttonFace.removeFromTop(6).removeFromRight(6).translated(-3, 3);
-        bool ledOn = button.getToggleState();
-        
-        if (ledOn) {
-            juce::Graphics::ScopedSaveState s(g);
-            g.setColour(juce::Colours::red.withAlpha(0.3f));
-            g.fillEllipse(ledArea.expanded(2.0f));
+        const float lx = cap.getX() + 7.5f;
+        const float ly = cap.getCentreY();
+        const bool isAmber = (text == "FREEZE" || text == "TAP" || text == "QUANT" || text == "REV");
+        const juce::Colour onCol = isAmber ? juce::Colour (0xfff59e0b) : juce::Colour (0xff22c55e);
+
+        g.setColour (juce::Colour (0xff090b0d));
+        g.fillEllipse (lx - 3.2f, ly - 3.2f, 6.4f, 6.4f);
+
+        if (isOn)
+        {
+            const float hal = getHalogenFlicker();
+            g.setColour (onCol.withAlpha (0.35f * hal));
+            g.fillEllipse (lx - 5.2f, ly - 5.2f, 10.4f, 10.4f);
+            g.setColour (onCol.withAlpha (0.88f * hal));
+            g.fillEllipse (lx - 2.4f, ly - 2.4f, 4.8f, 4.8f);
+            g.setColour (juce::Colour (0xfffef3c7).withAlpha (0.85f * hal));
+            g.fillEllipse (lx - 1.1f, ly - 1.1f, 2.2f, 2.0f);
         }
-        
-        g.setColour(ledOn ? juce::Colours::red.brighter() : juce::Colours::black.withAlpha(0.2f));
-        g.fillEllipse(ledArea);
+        else
+        {
+            g.setColour (onCol.darker (2.4f).withAlpha (0.55f));
+            g.fillEllipse (lx - 2.2f, ly - 2.2f, 4.4f, 4.4f);
+        }
     }
+}
 
-    if (text == "UNDO" || text == "REDO")
-    {
-        auto strip = buttonFace.reduced(5.0f, 6.0f);
-        const float tilt = (text == "UNDO") ? -0.03f : 0.025f;
-        g.saveState();
-        g.addTransform(juce::AffineTransform::rotation(tilt, strip.getCentreX(), strip.getCentreY()));
-        g.setColour(juce::Colour(0xff0d0f12));
-        g.fillRoundedRectangle(strip, 1.5f);
-        g.restoreState();
-    }
+void CustomLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button,
+                                        bool, bool shouldDrawButtonAsDown)
+{
+    const auto text = button.getButtonText();
+    const bool isOn = button.getToggleState();
+    const bool hasLed = (button.getClickingTogglesState() || text == "TAP")
+                        && text != "?" && text != "BUG" && text != "UNDO" && text != "REDO" && text != "UPDATE!";
+    const float pressY = (shouldDrawButtonAsDown || isOn) ? 0.5f : 0.0f;
 
-    // 5. High-Contrast Bottom Shadow (Only visible when button is UP)
-    if (!isDown) {
-        g.setColour(juce::Colours::black.withAlpha(0.4f));
-        g.fillRect(buttonFace.getX(), buttonFace.getBottom() - 1.0f, buttonFace.getWidth(), 1.0f);
-    }
+    auto textArea = button.getLocalBounds().toFloat().translated (0.0f, pressY);
+    if (hasLed)
+        textArea = textArea.withTrimmedLeft (11.0f);
+
+    const float fontSize = (button.getWidth() < 48) ? 9.5f : 10.5f;
+    g.setFont (juce::FontOptions ("Courier", fontSize, juce::Font::bold));
+
+    juce::Colour textCol = juce::Colour (0xffcbd5e1);
+    if (hasLed)
+        textCol = isOn ? juce::Colour (0xfff8fafc) : juce::Colour (0xff94a3b8);
+    else if (text == "UPDATE!")
+        textCol = juce::Colour (0xfffde68a);
+
+    g.setColour (juce::Colour (0xaa000000));
+    g.drawText (text, textArea.translated (0.0f, 0.8f), juce::Justification::centred, false);
+    g.setColour (textCol);
+    g.drawText (text, textArea, juce::Justification::centred, false);
 }
 
 void CustomLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
@@ -202,21 +281,21 @@ void CustomLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
 
 CustomLookAndFeel::CustomLookAndFeel() {
     setColour (juce::Slider::rotarySliderFillColourId, Colors::appleBlue);
-    setColour (juce::Slider::rotarySliderOutlineColourId, Colors::puttyGrey.darker(0.3f));
-    setColour (juce::Label::textColourId, juce::Colour (0xFF222222));
-    setColour (juce::ComboBox::backgroundColourId, Colors::puttyGrey.darker(0.1f));
-    setColour (juce::ComboBox::textColourId, juce::Colour (0xFF111111));
-    setColour (juce::ComboBox::outlineColourId, juce::Colours::black.withAlpha(0.4f));
-    setColour (juce::ComboBox::arrowColourId, juce::Colour (0xFF333333));
-    setColour (juce::PopupMenu::backgroundColourId, Colors::puttyGrey.brighter(0.1f));
-    setColour (juce::PopupMenu::textColourId, juce::Colour (0xFF111111));
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, Colors::appleBlue);
-    setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
-    
-    setColour (juce::TextButton::buttonColourId, Colors::puttyGrey);
-    setColour (juce::TextButton::buttonOnColourId, Colors::puttyGrey); // MUST set this to avoid black toggle
-    setColour (juce::TextButton::textColourOffId, juce::Colour (0xFF111111));
-    setColour (juce::TextButton::textColourOnId, juce::Colour (0xFF000000));
+    setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff475569));
+    setColour (juce::Label::textColourId, juce::Colour (0xffcbd5e1));
+    setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff181c22));
+    setColour (juce::ComboBox::textColourId, juce::Colour (0xffe2e8f0));
+    setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff475569));
+    setColour (juce::ComboBox::arrowColourId, juce::Colour (0xff94a3b8));
+    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff14181e));
+    setColour (juce::PopupMenu::textColourId, juce::Colour (0xffe2e8f0));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff1c3a2a));
+    setColour (juce::PopupMenu::highlightedTextColourId, juce::Colour (0xfff8fafc));
+
+    setColour (juce::TextButton::buttonColourId, juce::Colour (0xff232930));
+    setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff1c2229));
+    setColour (juce::TextButton::textColourOffId, juce::Colour (0xffcbd5e1));
+    setColour (juce::TextButton::textColourOnId, juce::Colour (0xfff8fafc));
 }
 
 HelpComponent::HelpComponent(const juce::String& version) {
@@ -371,29 +450,89 @@ void UpdateOverlayComponent::run() {
 }
 
 /**
- * Creates the high-performance orange-peel texture.
+ * Creates the cached 1970s walnut woodgrain side bezels & scuffed brushed-steel faceplate.
  */
 void CosmicRaysAudioProcessorEditor::createPlasticTexture()
 {
-    plasticTexture = juce::Image(juce::Image::ARGB, juce::jmax(1, getWidth()), juce::jmax(1, getHeight()), true);
-    juce::Graphics g(plasticTexture);
-    juce::Random r;
+    const int w = juce::jmax (1, getWidth());
+    const int h = juce::jmax (1, getHeight());
+    plasticTexture = juce::Image (juce::Image::ARGB, w, h, true);
+    juce::Graphics g (plasticTexture);
 
-    // Generate 15,000 tiny highlight/shadow blobs for a deep orange-peel look
-    for (int i = 0; i < 15000; ++i)
+    // 1. Real Walnut Woodgrain Side Bezels (16px each side)
+    auto drawWalnut = [&](float x0, float width, int seed)
     {
-        float x = r.nextFloat() * (float)plasticTexture.getWidth();
-        float y = r.nextFloat() * (float)plasticTexture.getHeight();
-        float size = 1.0f + r.nextFloat() * 3.0f;
-        float alpha = 0.04f + r.nextFloat() * 0.06f;
-        
-        if (r.nextBool())
-            g.setColour(juce::Colours::white.withAlpha(alpha));
-        else
-            g.setColour(juce::Colours::black.withAlpha(alpha));
-            
-        g.fillEllipse(x, y, size, size);
+        juce::ColourGradient base (juce::Colour (0xff52301a), x0, 0.0f,
+                                   juce::Colour (0xff2a160a), x0 + width, 0.0f, false);
+        g.setGradientFill (base);
+        g.fillRect (x0, 0.0f, width, static_cast<float>(h));
+
+        juce::Random rng (seed);
+        for (int s = 0; s < 40; ++s)
+        {
+            const float fx = x0 + rng.nextFloat() * width;
+            g.setColour ((s % 3 == 0) ? juce::Colour (0x2885512d) : juce::Colour (0x45160a04));
+            juce::Path fiber;
+            fiber.startNewSubPath (fx, 0.0f);
+            const float freq = 0.012f + rng.nextFloat() * 0.02f;
+            const float phase = rng.nextFloat() * 6.28f;
+            const float amp = 0.8f + rng.nextFloat() * 1.6f;
+            for (int y = 8; y <= h; y += 10)
+                fiber.lineTo (juce::jlimit (x0, x0 + width, fx + std::sin (static_cast<float>(y) * freq + phase) * amp), static_cast<float>(y));
+            g.strokePath (fiber, juce::PathStrokeType (0.8f + rng.nextFloat() * 1.1f));
+        }
+        g.setColour (juce::Colour (0x22f59e0b));
+        g.drawLine (x0 + 1.0f, 0.0f, x0 + 1.0f, static_cast<float>(h), 1.0f);
+        g.setColour (juce::Colour (0x99000000));
+        g.drawLine (x0 + width - 0.5f, 0.0f, x0 + width - 0.5f, static_cast<float>(h), 1.5f);
+    };
+    drawWalnut (0.0f, 16.0f, 1971);
+    drawWalnut (static_cast<float>(w) - 16.0f, 16.0f, 1976);
+
+    // 2. Scuffed Brushed-Steel Slate Faceplate
+    const juce::Rectangle<float> face (16.0f, 0.0f, static_cast<float>(w) - 32.0f, static_cast<float>(h));
+    juce::ColourGradient faceGrad (juce::Colour (0xff21262d), face.getX(), 0.0f,
+                                   juce::Colour (0xff12161c), face.getRight(), static_cast<float>(h), false);
+    g.setGradientFill (faceGrad);
+    g.fillRect (face);
+
+    juce::Random rng (808);
+    for (int y = 0; y < h; y += 2)
+    {
+        g.setColour ((rng.nextFloat() > 0.5f) ? juce::Colour (0x07e2e8f0) : juce::Colour (0x0a000000));
+        g.drawLine (face.getX() + rng.nextFloat() * (face.getWidth() * 0.2f), static_cast<float>(y),
+                    face.getRight() - rng.nextFloat() * (face.getWidth() * 0.2f), static_cast<float>(y), 0.8f);
     }
+    for (int s = 0; s < 32; ++s)
+    {
+        const float sx = face.getX() + 10.0f + rng.nextFloat() * (face.getWidth() - 20.0f);
+        const float sy = 12.0f + rng.nextFloat() * (static_cast<float>(h) - 24.0f);
+        const float len = 10.0f + rng.nextFloat() * 32.0f;
+        const float ang = (rng.nextFloat() - 0.5f) * 0.6f;
+        g.setColour (juce::Colour (0x12cbd5e1));
+        g.drawLine (sx, sy, sx + std::cos (ang) * len, sy + std::sin (ang) * len, 0.75f);
+    }
+
+    // Subtle corner patina
+    const struct { float rx; float ry; float rad; float alpha; } spots[] = {
+        {face.getX() + 20.0f, 18.0f, 22.0f, 0.14f},
+        {face.getRight() - 22.0f, 20.0f, 20.0f, 0.13f},
+        {face.getX() + 24.0f, static_cast<float>(h) - 20.0f, 24.0f, 0.15f},
+        {face.getRight() - 24.0f, static_cast<float>(h) - 18.0f, 22.0f, 0.14f}
+    };
+    for (const auto& sp : spots)
+    {
+        juce::ColourGradient rg (juce::Colour (0xff7c2d12).withAlpha (sp.alpha), sp.rx, sp.ry,
+                                juce::Colours::transparentBlack, sp.rx + sp.rad, sp.ry + sp.rad, true);
+        g.setGradientFill (rg);
+        g.fillEllipse (sp.rx - sp.rad, sp.ry - sp.rad, sp.rad * 2.0f, sp.rad * 2.0f);
+    }
+
+    // 4 Chassis Corner Screws
+    CustomLookAndFeel::drawScrew (g, face.getX() + 11.0f, 11.0f, 4.5f);
+    CustomLookAndFeel::drawScrew (g, face.getRight() - 11.0f, 11.0f, 4.5f);
+    CustomLookAndFeel::drawScrew (g, face.getX() + 11.0f, static_cast<float>(h) - 11.0f, 4.5f);
+    CustomLookAndFeel::drawScrew (g, face.getRight() - 11.0f, static_cast<float>(h) - 11.0f, 4.5f);
 }
 
 CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioProcessor& p)
@@ -462,8 +601,8 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     windowTypeBox.setLookAndFeel(&customLookAndFeel);
 
     addAndMakeVisible (timeBox); timeBox.setText ("TIME / SUBDIV");
-    timeBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFF222222));
-    timeBox.setColour (juce::GroupComponent::outlineColourId, juce::Colours::black.withAlpha (0.2f));
+    timeBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFFCBD5E1));
+    timeBox.setColour (juce::GroupComponent::outlineColourId, juce::Colour (0xFF475569));
 
     auto setupTimeBtn = [&](juce::TextButton& b, const juce::String& text, float val) {
         addAndMakeVisible(b); b.setButtonText(text); b.setClickingTogglesState(true);
@@ -475,8 +614,8 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     time1xButton.setToggleState(true, juce::dontSendNotification);
 
     addAndMakeVisible (shapeBox); shapeBox.setText ("MODIFIER / MODE");
-    shapeBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFF222222));
-    shapeBox.setColour (juce::GroupComponent::outlineColourId, juce::Colours::black.withAlpha (0.2f));
+    shapeBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFFCBD5E1));
+    shapeBox.setColour (juce::GroupComponent::outlineColourId, juce::Colour (0xFF475569));
 
     auto setupShapeBtn = [&](juce::TextButton& b, const juce::String& text, float val) {
         addAndMakeVisible(b); b.setButtonText(text); b.setClickingTogglesState(true);
@@ -500,8 +639,8 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     redoButton.setColour(juce::TextButton::textColourOnId, juce::Colour(0xfff8fafc));
     redoButton.onClick = [this]() { audioProcessor.undoManager.redo(); };
     addAndMakeVisible (looperBox); looperBox.setText ("PHRASE LOOPER");
-    looperBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFF222222));
-    looperBox.setColour (juce::GroupComponent::outlineColourId, juce::Colours::black.withAlpha (0.2f));
+    looperBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFFCBD5E1));
+    looperBox.setColour (juce::GroupComponent::outlineColourId, juce::Colour (0xFF475569));
     addAndMakeVisible (looperModeBox); looperModeBox.addItemList ({"ONLY", "PARA", "FX->LP", "LP->FX"}, 1);
     looperModeBox.setLookAndFeel(&customLookAndFeel);
     addAndMakeVisible (helpButton); helpButton.setButtonText ("?");
@@ -588,9 +727,9 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     freezeButton.setClickingTogglesState(true); 
 
     addAndMakeVisible (cpuLabel); cpuLabel.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
-    cpuLabel.setColour (juce::Label::textColourId, juce::Colour (0xFF111111));
+    cpuLabel.setColour (juce::Label::textColourId, juce::Colour (0xFFB8C2CE));
     addAndMakeVisible (ramLabel); ramLabel.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
-    ramLabel.setColour (juce::Label::textColourId, juce::Colour (0xFF111111));
+    ramLabel.setColour (juce::Label::textColourId, juce::Colour (0xFFB8C2CE));
 
     activityAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "ACTIVITY", activitySlider);
     repeatsAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "REPEATS", repeatsSlider);
@@ -1169,88 +1308,72 @@ void CosmicRaysAudioProcessorEditor::updatePresetList()
 }
 
 void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
-    using C = CustomLookAndFeel::Colors; 
-    g.fillAll (C::agedPlastic); 
+    using C = CustomLookAndFeel::Colors;
+    g.fillAll (juce::Colour (0xff12161c));
     auto bounds = getLocalBounds().toFloat();
     if (plasticTexture.isValid()) {
         g.setOpacity (1.0f);
         g.drawImageAt (plasticTexture, 0, 0);
     }
-    drawTastefulCracks(g, bounds);
+
     auto headerArea = bounds.removeFromTop (80.0f);
-    auto stripeWidth = bounds.getWidth(), stripeHeight = 5.0f, stripeY = headerArea.getBottom() - 5;
+    // Subtle recessed header divider with signature 6-color lab trim
+    const float stripeY = headerArea.getBottom() - 4.0f;
+    const float stripeX = 16.0f;
+    const float stripeW = bounds.getWidth() - 32.0f;
     juce::Colour colors[] = { C::appleGreen, C::appleYellow, C::appleOrange, C::appleRed, C::applePurple, C::appleBlue };
-    float rectW = stripeWidth / 6.0f;
-    for (int i = 0; i < 6; ++i) { g.setColour (colors[i]); g.fillRect (i * rectW, stripeY, rectW, stripeHeight); }
-    
-    g.setColour (juce::Colour (0xFF111111)); // Set color for both Logo (if fallback) and Version Text
+    float rectW = stripeW / 6.0f;
+    for (int i = 0; i < 6; ++i) {
+        g.setColour (colors[i].withAlpha (0.78f));
+        g.fillRect (stripeX + i * rectW, stripeY, rectW, 3.0f);
+    }
+
+    g.setColour (juce::Colour (0xFFE2E8F0));
     if (logoImage.isValid()) {
-        auto logoBounds = juce::Rectangle<float>(15, 8, 231, 58); // 5% larger (original was 220x55)
-        
-        // 1. Subtle Drop Shadow for depth
-        g.setColour(juce::Colours::black.withAlpha(0.4f));
+        auto logoBounds = juce::Rectangle<float>(24, 10, 224, 56);
+
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
         g.fillRoundedRectangle(logoBounds.translated(1.5f, 2.0f), 6.0f);
-        
-        // 2. Main Logo with Rounded Corners
+
         juce::Path logoClip;
-        logoBounds = logoBounds.reduced(0.5f); // Tiny reduction to hide edge artifacts
+        logoBounds = logoBounds.reduced(0.5f);
         logoClip.addRoundedRectangle(logoBounds, 6.0f);
-        
+
         g.saveState();
         g.reduceClipRegion(logoClip);
-        g.drawImageWithin(logoImage, (int)logoBounds.getX(), (int)logoBounds.getY(), (int)logoBounds.getWidth(), (int)logoBounds.getHeight(), 
+        g.drawImageWithin(logoImage, (int)logoBounds.getX(), (int)logoBounds.getY(), (int)logoBounds.getWidth(), (int)logoBounds.getHeight(),
                           juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid | juce::RectanglePlacement::fillDestination);
         g.restoreState();
-        
-        // 3. Bolted-on Bezel/Edge highlight
-        g.setColour(juce::Colours::white.withAlpha(0.15f));
-        g.drawRoundedRectangle(logoBounds, 6.0f, 1.0f);
-        g.setColour(juce::Colours::black.withAlpha(0.3f));
-        g.drawRoundedRectangle(logoBounds.translated(0, 0.5f), 6.0f, 0.5f);
-    } else {
-        g.setFont (juce::FontOptions ("Helvetica", 30.0f, juce::Font::bold));
-        g.drawFittedText ("COSMIC RAYS", headerArea.withTrimmedLeft(20).withTrimmedBottom(25).toNearestInt(), juce::Justification::centredLeft, 1);
-    }
-    
-    g.setFont (juce::FontOptions ("Courier", 12.0f, juce::Font::plain));
-    g.drawFittedText (currentVersion, headerArea.withTrimmedRight(20).withTrimmedBottom(25).toNearestInt(), juce::Justification::centredRight, 1);
-    g.setColour(juce::Colour(0xFF222222)); g.setFont(juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
-    g.drawText("SYNC", shiftButton.getX(), shiftButton.getY() - 10, 50, 10, juce::Justification::centred);
-    g.drawText("BEAT", tapButton.getX(), tapButton.getY() - 10, 50, 10, juce::Justification::centred);
 
-    // --- High-Contrast Functional Labeling (Screen-printed look) ---
-    g.setColour(juce::Colours::black.withAlpha(0.6f));
-    g.setFont(juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
+        g.setColour(juce::Colours::white.withAlpha(0.18f));
+        g.drawRoundedRectangle(logoBounds, 6.0f, 1.0f);
+    } else {
+        g.setFont (juce::FontOptions ("Helvetica", 28.0f, juce::Font::bold));
+        g.drawFittedText ("COSMIC RAYS", headerArea.withTrimmedLeft(26).withTrimmedBottom(25).toNearestInt(), juce::Justification::centredLeft, 1);
+    }
+
+    g.setColour (juce::Colour (0xFF94A3B8));
+    g.setFont (juce::FontOptions ("Courier", 11.5f, juce::Font::plain));
+    g.drawFittedText (currentVersion, headerArea.withTrimmedRight(26).withTrimmedBottom(25).toNearestInt(), juce::Justification::centredRight, 1);
+
+    // High-contrast silver silkscreen labels on dark brushed steel
+    g.setColour (juce::Colour (0xFFB8C2CE));
+    g.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
+    g.drawText("SYNC", shiftButton.getX(), shiftButton.getY() - 11, shiftButton.getWidth(), 10, juce::Justification::centred);
+    g.drawText("BEAT", tapButton.getX(), tapButton.getY() - 11, tapButton.getWidth(), 10, juce::Justification::centred);
 
     auto recBounds = looperRecButton.getBounds();
     g.drawText("OUT", recBounds.getX(), recBounds.getBottom() + 2, recBounds.getWidth(), 10, juce::Justification::centred);
     g.drawText("IN", recBounds.getX(), recBounds.getY() - 12, recBounds.getWidth(), 10, juce::Justification::centred);
-    
-    if (isFineMode) {
-        g.setColour(C::appleBlue); g.setFont(juce::FontOptions ("Courier", 14.0f, juce::Font::bold));
-        g.drawText("FINE", getWidth() - 60, 10, 50, 20, juce::Justification::centredRight);
-    }
 
-    // --- Global Chrome Border ---
-    float borderThickness = 4.0f;
-    auto fullBounds = getLocalBounds().toFloat();
-    juce::ColourGradient chrome(juce::Colours::white.withAlpha(0.8f), 0, 0,
-                                 juce::Colours::black.withAlpha(0.6f), fullBounds.getWidth(), fullBounds.getHeight(), false);
-    chrome.addColour(0.2, C::puttyGrey.brighter(0.4f));
-    chrome.addColour(0.45, juce::Colours::white);
-    chrome.addColour(0.55, C::puttyGrey.darker(0.3f));
-    chrome.addColour(0.8, C::puttyGrey.brighter(0.2f));
-    
-    g.setGradientFill(chrome);
-    g.drawRect(fullBounds, borderThickness);
-    
-    // Inner bevel line for extra "machined" detail
-    g.setColour(juce::Colours::black.withAlpha(0.4f));
-    g.drawRect(fullBounds.reduced(borderThickness - 0.5f), 1.0f);
+    if (isFineMode) {
+        g.setColour(C::appleBlue); g.setFont(juce::FontOptions ("Courier", 13.0f, juce::Font::bold));
+        g.drawText("FINE", getWidth() - 78, 10, 50, 20, juce::Justification::centredRight);
+    }
 }
 
 void CosmicRaysAudioProcessorEditor::resized() {
-    auto area = getLocalBounds().reduced (15); 
+    auto area = getLocalBounds().reduced (22, 14); 
     auto header = area.removeFromTop (80); 
     auto footer = area.removeFromBottom (110);
     

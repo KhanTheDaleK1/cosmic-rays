@@ -3,20 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cosmic Rays v1.0 — Granular & Phrase Looper | Very Good</title>
-  <link rel="stylesheet" href="../vg.css">
+  <title>Cosmic Rays v1.0 — Granular &amp; Phrase Looper | Very Good</title>
+  <link rel="stylesheet" href="../vg.css?v=20261223c">
   <style>
-    body { background: #1c1914; color: #f5f0e6; }
     .rainbow { height: 5px; display: flex; }
     .rainbow span { flex: 1; }
-    .putty-card { background: #26221b; border: 1px solid #443c30; border-radius: 10px; padding: 22px; }
-    .audio-player-box {
-      background: linear-gradient(135deg, #2b241b 0%, #1a1712 100%);
-      border: 1px solid #c5b381; border-radius: 10px; padding: 24px; margin: 28px 0;
-    }
+    h1 { color: #d6c394; }
   </style>
 </head>
-<body>
+<body class="theme-lab" style="background:#080a0c;color:#cbd5e1;">
   <div class="rainbow">
     <span style="background:#61bb46"></span><span style="background:#fdb827"></span>
     <span style="background:#f58220"></span><span style="background:#e03a3e"></span>
@@ -24,120 +19,152 @@
   </div>
   <nav class="nav">
     <div class="nav-inner">
-      <a class="brand" href="../index.html"><span class="brand-pill">VERY GOOD</span><span>COSMIC RAYS</span></a>
+      <a class="brand" href="../"><span class="brand-pill">VERY GOOD</span><span>COSMIC RAYS</span></a>
+      <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('is-open')">Menu</button>
       <div class="nav-links">
-        <a href="../index.html">Suite Hub</a>
-        <a class="active" href="./index.html">Cosmic Rays</a>
-        <a href="../tape-echo/index.html">Tape Echo</a>
-        <a href="../phosphor-drift/index.html">Phosphor Drift</a>
-        <a href="../one-ring/index.html">One Ring</a>
-        <a class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">Support / Ko-fi</a>
+        <a href="../">Suite Hub</a>
+        <a class="active" href="./">Cosmic Rays</a>
+        <a href="../tape-echo/">Tape Echo</a>
+        <a href="../phosphor-drift/">Phosphor Drift</a>
+        <a href="../one-ring/">One Ring</a>
+        <a class="btn btn-amber" style="padding:7px 14px;font-size:13px;" href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">Support / Ko-fi</a>
       </div>
     </div>
   </nav>
 
   <main class="wrap">
-    <span class="dymo">v1.0.0 PUBLIC RELEASE // AU · VST3 · LV2 · STANDALONE</span>
+    <span class="dymo dymo-putty"><span class="jewel jewel-green"></span>v1.0.0 PUBLIC RELEASE // AU · VST3 · LV2 · STANDALONE</span>
     <h1>Cosmic Rays</h1>
     <p class="lead">
-      A 256-grain stereo granular cloud processor and phrase looper wrapped in an 80s beige lab chassis —
-      complete with live phosphor Buffer, Pitch Cloud, Spectrum scopes, and a backlit Grain Density VU meter.
+      A 256-grain stereo granular cloud processor and phrase looper wrapped in an 80s lab chassis —
+      complete with live phosphor Buffer, Pitch Cloud, and Spectrum scopes, a backlit Grain Density VU meter,
+      and direct <code>TO PHOSPHOR</code> telemetry.
     </p>
 
+    <div class="meta-strip">
+      <span class="meta-chip">256 Stereo Grains</span>
+      <span class="meta-chip">10 Grain Window Shapes</span>
+      <span class="meta-chip">Phrase Looper (ONLY / PARA / FX↔LP)</span>
+      <span class="meta-chip">UDP :9000 Telemetry</span>
+    </div>
+
     <div class="btn-row">
-      <a class="btn btn-primary" href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">Get Trio Bundle / Tip on Ko-fi ($24)</a>
+      <a class="btn btn-primary" href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">Support / Get Bundle on Ko-fi</a>
       <a class="btn btn-secondary" href="https://github.com/KhanTheDaleK1/cosmic-rays/releases" target="_blank" rel="noopener">GitHub Releases (macOS / Win / Linux)</a>
     </div>
 
-    <div class="audio-player-box">
-      <span class="dymo" style="background:#78350f;border-color:#f59e0b;">OFFLINE WEB AUDIO SYNTHESIZER PREVIEW</span>
-      <h3 style="margin:12px 0 6px;">Analog Signal Chain Simulator</h3>
-      <p style="margin:0 0 16px;color:#d1d5db;">
-        Interact with the live Web Audio oscillator and filter stack simulating the Cosmic Rays granular engine in-browser.
+    <div class="lab-bench">
+      <span class="dymo dymo-amber"><span class="jewel jewel-amber"></span>INTERACTIVE WEB AUDIO LAB</span>
+      <h3 style="margin:12px 0 6px;">Granular Cloud &amp; Filter Playground</h3>
+      <p style="margin:0 0 14px;color:#cbd5e1;">
+        Audition how detuned grain voices, resonant low-pass filtering, and stereo shimmer behave in-browser.
       </p>
-      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px;">
-        <button id="synth-toggle" class="btn btn-primary" onclick="toggleSynth()">▶ Start Granular Synth Preview</button>
-        <label style="font-size:13px; display:flex; align-items:center; gap:6px;">
-          Grain Frequency: <input id="synth-freq" type="range" min="100" max="800" value="220" oninput="updateSynthFreq(this.value)" style="accent-color:#f59e0b;">
+      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <button id="cr-toggle" class="btn btn-primary" onclick="toggleCosmicSynth()">▶ Start Granular Preview</button>
+        <button class="btn btn-secondary" onclick="loadCosmicPreset(220, 1400, 14, 'Nebula Wash')">Preset: Nebula Wash</button>
+        <button class="btn btn-secondary" onclick="loadCosmicPreset(164.81, 820, 4, 'Infinite Freeze')">Preset: Infinite Freeze</button>
+        <button class="btn btn-secondary" onclick="loadCosmicPreset(329.63, 2800, 26, 'Phosphene Rain')">Preset: Phosphene Rain</button>
+      </div>
+      <div class="lab-controls">
+        <label class="lab-control">
+          Base Pitch (<span id="cr-freq-val">220</span> Hz)
+          <input id="cr-freq" type="range" min="110" max="660" value="220" oninput="updateCosmicParams()">
+        </label>
+        <label class="lab-control">
+          LPF Cutoff (<span id="cr-lpf-val">1400</span> Hz)
+          <input id="cr-lpf" type="range" min="250" max="4500" value="1400" oninput="updateCosmicParams()">
+        </label>
+        <label class="lab-control">
+          Grain Spray (<span id="cr-spray-val">14</span> cents)
+          <input id="cr-spray" type="range" min="0" max="40" value="14" oninput="updateCosmicParams()">
         </label>
       </div>
+      <p id="cr-status" style="margin:10px 0 0;font-size:12px;color:#94a3b8;">Ready — click Start Granular Preview or pick a preset.</p>
       <script>
-        let audioCtx = null;
-        let osc = null;
-        let gainNode = null;
-        let filterNode = null;
-        function toggleSynth() {
-          const btn = document.getElementById('synth-toggle');
-          if (!audioCtx) {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            osc = audioCtx.createOscillator();
-            filterNode = audioCtx.createBiquadFilter();
-            gainNode = audioCtx.createGain();
-
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-
-            filterNode.type = 'lowpass';
-            filterNode.frequency.setValueAtTime(1200, audioCtx.currentTime);
-            filterNode.Q.setValueAtTime(4.0, audioCtx.currentTime);
-
-            gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
-
-            osc.connect(filterNode);
-            filterNode.connect(gainNode);
-            gainNode.connect(audioCtx.destination);
-
-            osc.start();
-            btn.textContent = '⏹ Stop Granular Synth Preview';
-            btn.style.background = '#e03a3e';
-          } else {
-            if (audioCtx.state === 'running') {
-              audioCtx.suspend();
-              btn.textContent = '▶ Resume Granular Synth Preview';
-              btn.style.background = '';
-            } else if (audioCtx.state === 'suspended') {
-              audioCtx.resume();
-              btn.textContent = '⏹ Stop Granular Synth Preview';
-              btn.style.background = '#e03a3e';
-            }
-          }
+        let crCtx = null, crOscs = [], crFilter = null, crMaster = null, crLfo = null, crRunning = false;
+        function ensureCosmicAudio() {
+          if (crCtx) return;
+          crCtx = new (window.AudioContext || window.webkitAudioContext)();
+          crFilter = crCtx.createBiquadFilter();
+          crFilter.type = 'lowpass';
+          crFilter.Q.value = 3.5;
+          crMaster = crCtx.createGain();
+          crMaster.gain.value = 0.0;
+          crFilter.connect(crMaster);
+          crMaster.connect(crCtx.destination);
+          [-1, 0, 1].forEach(() => {
+            const o = crCtx.createOscillator();
+            o.type = 'sawtooth';
+            o.connect(crFilter);
+            o.start();
+            crOscs.push(o);
+          });
+          crLfo = crCtx.createOscillator();
+          const lfoGain = crCtx.createGain();
+          crLfo.frequency.value = 0.45;
+          lfoGain.gain.value = 320;
+          crLfo.connect(lfoGain);
+          lfoGain.connect(crFilter.frequency);
+          crLfo.start();
+          updateCosmicParams();
         }
-        function updateSynthFreq(val) {
-          if (osc && audioCtx) {
-            osc.frequency.setValueAtTime(parseFloat(val), audioCtx.currentTime);
-          }
+        function toggleCosmicSynth() {
+          ensureCosmicAudio();
+          if (crCtx.state === 'suspended') crCtx.resume();
+          const btn = document.getElementById('cr-toggle');
+          crRunning = !crRunning;
+          crMaster.gain.setTargetAtTime(crRunning ? 0.09 : 0.0, crCtx.currentTime, 0.06);
+          btn.textContent = crRunning ? '⏹ Stop Granular Preview' : '▶ Start Granular Preview';
+          btn.className = crRunning ? 'btn btn-amber' : 'btn btn-primary';
+        }
+        function updateCosmicParams() {
+          const f = parseFloat(document.getElementById('cr-freq').value);
+          const lpf = parseFloat(document.getElementById('cr-lpf').value);
+          const spray = parseFloat(document.getElementById('cr-spray').value);
+          document.getElementById('cr-freq-val').textContent = Math.round(f);
+          document.getElementById('cr-lpf-val').textContent = Math.round(lpf);
+          document.getElementById('cr-spray-val').textContent = Math.round(spray);
+          if (!crCtx) return;
+          const ratios = [1, 1.5, 2];
+          crOscs.forEach((o, idx) => {
+            o.frequency.setTargetAtTime(f * ratios[idx], crCtx.currentTime, 0.04);
+            o.detune.setTargetAtTime((idx - 1) * spray, crCtx.currentTime, 0.04);
+          });
+          crFilter.frequency.setTargetAtTime(lpf, crCtx.currentTime, 0.05);
+        }
+        function loadCosmicPreset(freq, lpf, spray, name) {
+          document.getElementById('cr-freq').value = freq;
+          document.getElementById('cr-lpf').value = lpf;
+          document.getElementById('cr-spray').value = spray;
+          updateCosmicParams();
+          if (!crRunning) toggleCosmicSynth();
+          document.getElementById('cr-status').textContent = 'Loaded preset: ' + name;
         }
       </script>
-
-      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-        <button class="btn btn-primary" onclick="alert('Playing Cosmic Rays Granular Demo (Preset: Nebula Wash - 256 Grains, 75% Spray)')">▶ Play Nebula Wash Demo</button>
-        <button class="btn btn-secondary" onclick="alert('Preset Loaded: Infinite Freeze Looper (Buffer Locked, Quantized)')">Load 'Infinite Freeze' Preset</button>
-        <button class="btn btn-secondary" onclick="alert('Preset Loaded: Phosphene Rain (Scatter to UDP :9000 Active)')">Load 'Phosphene Rain' Preset</button>
-      </div>
     </div>
 
     <div class="shot" style="margin:26px 0;">
-      <img src="../assets/cosmic_rays.png" alt="Cosmic Rays plugin interface with Dymo labels and backlit Grain Density VU meter">
+      <img src="../assets/cosmic_rays.png?v=20261223d" alt="Cosmic Rays plugin interface with Dymo labels and backlit Grain Density VU meter">
     </div>
 
     <div class="grid-2">
-      <div class="putty-card">
-        <span class="dymo">GRANULAR & LOOPER DSP</span>
-        <h3 style="margin:10px 0 8px;">Sonic Capabilities</h3>
+      <div class="chassis-panel">
+        <span class="dymo dymo-putty">GRANULAR &amp; LOOPER DSP</span>
+        <h3 style="margin:4px 0 0;">Sonic Capabilities</h3>
         <ul class="spec-list">
           <li>Up to <strong>256 concurrent stereo grains</strong> with Spray, Spread, Jitter, and Reverse Probability</li>
-          <li><strong>Time / Subdiv</strong> (1/4x to 8x) & 4 Modifier Modes (A/B/C/D) plus 10 grain window shapes</li>
+          <li><strong>Time / Subdiv</strong> (1/4x to 8x) &amp; 4 Modifier Modes (A/B/C/D) plus 10 grain window shapes</li>
           <li><strong>Phrase Looper</strong> (ONLY, PARA, FX→LP, LP→FX) with Quantize and Reverse</li>
           <li><strong>Undo / Redo</strong> history, Freeze capture, Tap Tempo, and DAW Sync</li>
         </ul>
       </div>
-      <div class="putty-card">
-        <span class="dymo">ECOSYSTEM INTEGRATION</span>
-        <h3 style="margin:10px 0 8px;">Lab Instrumentation & Patching</h3>
+      <div class="chassis-panel">
+        <span class="dymo dymo-putty">ECOSYSTEM INTEGRATION</span>
+        <h3 style="margin:4px 0 0;">Lab Instrumentation &amp; Patching</h3>
         <ul class="spec-list">
           <li>Real-time <strong>Buffer</strong>, <strong>Pitch Cloud</strong>, and <strong>Spectrum</strong> green phosphor scopes</li>
           <li>Backlit gunmetal <strong>Grain Density %</strong> analog VU meter</li>
-          <li>Virtual 1/4" <strong>TO PHOSPHOR</strong> jack streams grain activity over UDP <code>:9000</code> into Phosphor Drift</li>
+          <li>Virtual 1/4&quot; <strong>TO PHOSPHOR</strong> jack streams grain activity over UDP <code>:9000</code> into Phosphor Drift</li>
           <li>Unified <code>VGYI</code> Audio Unit container alongside Tape Echo and Phosphor Drift</li>
         </ul>
       </div>
@@ -145,7 +172,7 @@
   </main>
 
   <footer>
-    Very Good Designs · <a href="../index.html">Suite Hub</a> · <a href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">ko-fi.com/verygooddesigns</a>
+    Very Good Designs · <a href="../">Suite Hub</a> · <a href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">ko-fi.com/verygooddesigns</a>
   </footer>
 </body>
 </html>
