@@ -1463,7 +1463,7 @@ void CosmicRaysAudioProcessorEditor::resized() {
     cpuLabel.setBounds(statsArea.removeFromTop(20));
     ramLabel.setBounds(statsArea.removeFromTop(20));
     header.removeFromRight(8);
-    phosphorJack_.setBounds(header.removeFromRight(86).withSizeKeepingCentre(86, 54).translated(0, -2));
+    phosphorJack_.setBounds(header.removeFromRight(86).withY(11).withHeight(54));
 
     // 2. Utility Row (Sequential subtraction from 'area' to prevent overlap)
     auto utilityRow = area.removeFromTop(40);
