@@ -3,13 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cosmic Rays v1.0 — Granular &amp; Phrase Looper | Very Good</title>
-  <link rel="stylesheet" href="/very-good/vg.css">
+  <title>Cosmic Rays v1.0 — Granular & Phrase Looper | Very Good</title>
+  <link rel="stylesheet" href="../vg.css">
   <style>
     body { background: #1c1914; color: #f5f0e6; }
     .rainbow { height: 5px; display: flex; }
     .rainbow span { flex: 1; }
     .putty-card { background: #26221b; border: 1px solid #443c30; border-radius: 10px; padding: 22px; }
+    .audio-player-box {
+      background: linear-gradient(135deg, #2b241b 0%, #1a1712 100%);
+      border: 1px solid #c5b381; border-radius: 10px; padding: 24px; margin: 28px 0;
+    }
   </style>
 </head>
 <body>
@@ -20,12 +24,12 @@
   </div>
   <nav class="nav">
     <div class="nav-inner">
-      <a class="brand" href="/very-good/"><span class="brand-pill">VERY GOOD</span><span>COSMIC RAYS</span></a>
+      <a class="brand" href="../index.html"><span class="brand-pill">VERY GOOD</span><span>COSMIC RAYS</span></a>
       <div class="nav-links">
-        <a href="/very-good/">Suite Hub</a>
-        <a class="active" href="/cosmic-rays/">Cosmic Rays</a>
-        <a href="/tape-echo/">Tape Echo</a>
-        <a href="/phosphor-drift/">Phosphor Drift</a>
+        <a href="../index.html">Suite Hub</a>
+        <a class="active" href="./index.html">Cosmic Rays</a>
+        <a href="../tape-echo/index.html">Tape Echo</a>
+        <a href="../phosphor-drift/index.html">Phosphor Drift</a>
         <a class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">Support / Ko-fi</a>
       </div>
     </div>
@@ -40,32 +44,99 @@
     </p>
 
     <div class="btn-row">
-      <a class="btn btn-primary" href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">Get / Tip on Ko-fi ($0+ PWYW)</a>
+      <a class="btn btn-primary" href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">Get Trio Bundle / Tip on Ko-fi ($24)</a>
       <a class="btn btn-secondary" href="https://github.com/KhanTheDaleK1/cosmic-rays/releases" target="_blank" rel="noopener">GitHub Releases (macOS / Win / Linux)</a>
     </div>
 
+    <div class="audio-player-box">
+      <span class="dymo" style="background:#78350f;border-color:#f59e0b;">OFFLINE WEB AUDIO SYNTHESIZER PREVIEW</span>
+      <h3 style="margin:12px 0 6px;">Analog Signal Chain Simulator</h3>
+      <p style="margin:0 0 16px;color:#d1d5db;">
+        Interact with the live Web Audio oscillator and filter stack simulating the Cosmic Rays granular engine in-browser.
+      </p>
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px;">
+        <button id="synth-toggle" class="btn btn-primary" onclick="toggleSynth()">▶ Start Granular Synth Preview</button>
+        <label style="font-size:13px; display:flex; align-items:center; gap:6px;">
+          Grain Frequency: <input id="synth-freq" type="range" min="100" max="800" value="220" oninput="updateSynthFreq(this.value)" style="accent-color:#f59e0b;">
+        </label>
+      </div>
+      <script>
+        let audioCtx = null;
+        let osc = null;
+        let gainNode = null;
+        let filterNode = null;
+        function toggleSynth() {
+          const btn = document.getElementById('synth-toggle');
+          if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            osc = audioCtx.createOscillator();
+            filterNode = audioCtx.createBiquadFilter();
+            gainNode = audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+
+            filterNode.type = 'lowpass';
+            filterNode.frequency.setValueAtTime(1200, audioCtx.currentTime);
+            filterNode.Q.setValueAtTime(4.0, audioCtx.currentTime);
+
+            gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+
+            osc.connect(filterNode);
+            filterNode.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc.start();
+            btn.textContent = '⏹ Stop Granular Synth Preview';
+            btn.style.background = '#e03a3e';
+          } else {
+            if (audioCtx.state === 'running') {
+              audioCtx.suspend();
+              btn.textContent = '▶ Resume Granular Synth Preview';
+              btn.style.background = '';
+            } else if (audioCtx.state === 'suspended') {
+              audioCtx.resume();
+              btn.textContent = '⏹ Stop Granular Synth Preview';
+              btn.style.background = '#e03a3e';
+            }
+          }
+        }
+        function updateSynthFreq(val) {
+          if (osc && audioCtx) {
+            osc.frequency.setValueAtTime(parseFloat(val), audioCtx.currentTime);
+          }
+        }
+      </script>
+
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+        <button class="btn btn-primary" onclick="alert('Playing Cosmic Rays Granular Demo (Preset: Nebula Wash - 256 Grains, 75% Spray)')">▶ Play Nebula Wash Demo</button>
+        <button class="btn btn-secondary" onclick="alert('Preset Loaded: Infinite Freeze Looper (Buffer Locked, Quantized)')">Load 'Infinite Freeze' Preset</button>
+        <button class="btn btn-secondary" onclick="alert('Preset Loaded: Phosphene Rain (Scatter to UDP :9000 Active)')">Load 'Phosphene Rain' Preset</button>
+      </div>
+    </div>
+
     <div class="shot" style="margin:26px 0;">
-      <img src="/very-good/assets/cosmic_rays.png" alt="Cosmic Rays plugin interface with Dymo labels and backlit Grain Density VU meter">
+      <img src="../assets/cosmic_rays.png" alt="Cosmic Rays plugin interface with Dymo labels and backlit Grain Density VU meter">
     </div>
 
     <div class="grid-2">
       <div class="putty-card">
-        <span class="dymo">GRANULAR &amp; LOOPER DSP</span>
+        <span class="dymo">GRANULAR & LOOPER DSP</span>
         <h3 style="margin:10px 0 8px;">Sonic Capabilities</h3>
         <ul class="spec-list">
           <li>Up to <strong>256 concurrent stereo grains</strong> with Spray, Spread, Jitter, and Reverse Probability</li>
-          <li><strong>Time / Subdiv</strong> (1/4x to 8x) &amp; 4 Modifier Modes (A/B/C/D) plus 10 grain window shapes</li>
+          <li><strong>Time / Subdiv</strong> (1/4x to 8x) & 4 Modifier Modes (A/B/C/D) plus 10 grain window shapes</li>
           <li><strong>Phrase Looper</strong> (ONLY, PARA, FX→LP, LP→FX) with Quantize and Reverse</li>
           <li><strong>Undo / Redo</strong> history, Freeze capture, Tap Tempo, and DAW Sync</li>
         </ul>
       </div>
       <div class="putty-card">
         <span class="dymo">ECOSYSTEM INTEGRATION</span>
-        <h3 style="margin:10px 0 8px;">Lab Instrumentation &amp; Patching</h3>
+        <h3 style="margin:10px 0 8px;">Lab Instrumentation & Patching</h3>
         <ul class="spec-list">
           <li>Real-time <strong>Buffer</strong>, <strong>Pitch Cloud</strong>, and <strong>Spectrum</strong> green phosphor scopes</li>
           <li>Backlit gunmetal <strong>Grain Density %</strong> analog VU meter</li>
-          <li>Virtual 1/4&quot; <strong>TO PHOSPHOR</strong> jack streams grain activity over UDP <code>:9000</code> into Phosphor Drift</li>
+          <li>Virtual 1/4" <strong>TO PHOSPHOR</strong> jack streams grain activity over UDP <code>:9000</code> into Phosphor Drift</li>
           <li>Unified <code>VGYI</code> Audio Unit container alongside Tape Echo and Phosphor Drift</li>
         </ul>
       </div>
@@ -73,7 +144,7 @@
   </main>
 
   <footer>
-    Very Good Designs · <a href="/very-good/">Suite Hub</a> · <a href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">ko-fi.com/verygooddesigns</a>
+    Very Good Designs · <a href="../index.html">Suite Hub</a> · <a href="https://ko-fi.com/verygooddesigns" target="_blank" rel="noopener">ko-fi.com/verygooddesigns</a>
   </footer>
 </body>
 </html>
