@@ -1330,26 +1330,39 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
 
     g.setColour (juce::Colour (0xFFE2E8F0));
     if (logoImage.isValid()) {
-        auto logoBounds = juce::Rectangle<float>(24, 10, 224, 56);
+        const float aspect = static_cast<float>(logoImage.getWidth()) / static_cast<float>(juce::jmax(1, logoImage.getHeight()));
+        const float badgeH = 58.0f;
+        const float badgeW = badgeH * aspect;
+        auto logoBounds = juce::Rectangle<float>(24.0f, 10.0f, badgeW, badgeH);
 
         g.setColour(juce::Colours::black.withAlpha(0.55f));
-        g.fillRoundedRectangle(logoBounds.translated(1.5f, 2.0f), 6.0f);
+        g.fillRoundedRectangle(logoBounds.translated(1.5f, 2.0f), 5.0f);
 
         juce::Path logoClip;
         logoBounds = logoBounds.reduced(0.5f);
-        logoClip.addRoundedRectangle(logoBounds, 6.0f);
+        logoClip.addRoundedRectangle(logoBounds, 5.0f);
 
         g.saveState();
         g.reduceClipRegion(logoClip);
+        g.setColour(juce::Colours::white); // Reset full opacity before drawImageWithin!
         g.drawImageWithin(logoImage, (int)logoBounds.getX(), (int)logoBounds.getY(), (int)logoBounds.getWidth(), (int)logoBounds.getHeight(),
-                          juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid | juce::RectanglePlacement::fillDestination);
+                          juce::RectanglePlacement::centred);
         g.restoreState();
 
-        g.setColour(juce::Colours::white.withAlpha(0.18f));
-        g.drawRoundedRectangle(logoBounds, 6.0f, 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.22f));
+        g.drawRoundedRectangle(logoBounds, 5.0f, 1.0f);
+
+        const float tx = logoBounds.getRight() + 14.0f;
+        g.setColour(juce::Colour(0xFFE2E8F0));
+        g.setFont(juce::FontOptions("Helvetica", 21.0f, juce::Font::bold));
+        g.drawText("COSMIC RAYS", (int)tx, 14, 220, 24, juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xFF94A3B8));
+        g.setFont(juce::FontOptions("Courier", 10.5f, juce::Font::bold));
+        g.drawText("VERY GOOD // GRANULAR LAB", (int)tx, 40, 230, 16, juce::Justification::centredLeft, false);
     } else {
-        g.setFont (juce::FontOptions ("Helvetica", 28.0f, juce::Font::bold));
-        g.drawFittedText ("COSMIC RAYS", headerArea.withTrimmedLeft(26).withTrimmedBottom(25).toNearestInt(), juce::Justification::centredLeft, 1);
+        g.setColour(juce::Colour(0xFFE2E8F0));
+        g.setFont(juce::FontOptions("Helvetica", 28.0f, juce::Font::bold));
+        g.drawFittedText("COSMIC RAYS", headerArea.withTrimmedLeft(26).withTrimmedBottom(25).toNearestInt(), juce::Justification::centredLeft, 1);
     }
 
     g.setColour (juce::Colour (0xFF94A3B8));
