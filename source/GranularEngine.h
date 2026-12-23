@@ -72,17 +72,17 @@ public:
     };
     const VisualizerState& getVisualizerState() const { return visualizerState; }
 
-    // Getters for Visualizers
+    // Getters for Visualizers (atomic readouts to avoid audio/UI data races)
     const std::vector<Grain>& getGrains() const { return grains; }
-    float getActiveGrainCount() const { return currentActiveGrainCount; }
+    float getActiveGrainCount() const { return uiActiveGrainCount.load(std::memory_order_relaxed); }
     // Smoothed parameter snapshots (updated per block); for editor/tests.
     float getSmoothedActivity() const { return smoothActivity.getCurrentValue(); }
     float getSmoothedMix() const { return smoothMix.getCurrentValue(); }
     float getSmoothedGain() const { return smoothGain.getCurrentValue(); }
     const juce::AudioBuffer<float>& getDelayBuffer() const { return delayBuffer; }
-    int getWriteIdx() const { return writeIdx; }
+    int getWriteIdx() const { return uiWriteIdx.load(std::memory_order_relaxed); }
     float getEnvFollower() const { return envFollower; }
-    float getOutputFollower() const { return outputFollower; }
+    float getOutputFollower() const { return uiOutputFollower.load(std::memory_order_relaxed); }
 
 private:
     /**
@@ -113,7 +113,8 @@ private:
     int writeIdx = 0;
     int holdWriteIdx = 0;
     int preparedChannels = 2;
-    // int loopWritePos = 0, loopReadPos = 0, loopLength = 0;
+    int loopWritePos = 0, loopReadPos = 0, loopLength = 0;
+    bool wasLooperRec = false;
     
     // --- Physics & LFO State ---
     float mdlPhase = 0.0f, mdlPhase2 = 0.0f, mdlPhase3 = 0.0f;
@@ -132,6 +133,9 @@ private:
     // --- Internal Modulation ---
     float envFollower = 0.0f;
     float outputFollower = 0.0f;
+    std::atomic<int> uiWriteIdx { 0 };
+    std::atomic<float> uiOutputFollower { 0.0f };
+    std::atomic<float> uiActiveGrainCount { 0.0f };
     bool transientDetected = false;
     // float noiseMod = 0.0f, noiseTarget = 0.0f;
     float currentActiveGrainCount = 0.0f;
@@ -184,6 +188,10 @@ private:
     std::atomic<float>* pStereoWidth = nullptr;
     std::atomic<float>* pSnap = nullptr;
     std::atomic<float>* pLoopFade = nullptr;
+    std::atomic<float>* pKillDry = nullptr;
+    std::atomic<float>* pLooperRec = nullptr;
+    std::atomic<float>* pLooperOdub = nullptr;
+    std::atomic<float>* pLooperMode = nullptr;
     // std::atomic<float>* pPitchDrift = nullptr;
     // std::atomic<float>* pSnapStrength = nullptr;
 

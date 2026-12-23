@@ -810,8 +810,9 @@ bool CosmicRaysAudioProcessorEditor::keyPressed (const juce::KeyPress& key) {
 
 void CosmicRaysAudioProcessorEditor::modifierKeysChanged (const juce::ModifierKeys& modifiers) {
     isFineMode = modifiers.isShiftDown();
-    for (auto* s : {&activitySlider, &repeatsSlider, &filterSlider, &spaceSlider, &mixSlider, &loopLevelSlider, &gainSlider, &modRateSlider, &modDepthSlider}) {
-        s->setMouseDragSensitivity(isFineMode ? (int)0.1 : 1);
+    for (auto* s : {&activitySlider, &repeatsSlider, &filterSlider, &spaceSlider, &mixSlider, &loopLevelSlider, &gainSlider,
+                    &modRateSlider, &modDepthSlider, &spraySlider, &spreadSlider, &jitterSlider, &revProbSlider}) {
+        s->setMouseDragSensitivity(isFineMode ? 600 : 250);
     }
     updateLabels();
     repaint();

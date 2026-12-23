@@ -62,6 +62,11 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     pStereoWidth = apvts.getRawParameterValue("STEREO_WIDTH");
     pSnap = apvts.getRawParameterValue("SNAP_STRENGTH");
     pLoopFade = apvts.getRawParameterValue("LOOP_FADE");
+    pKillDry = apvts.getRawParameterValue("KILL_DRY");
+    pLooperRec = apvts.getRawParameterValue("LOOPER_REC");
+    pLooperOdub = apvts.getRawParameterValue("LOOPER_ODUB");
+    pLooperMode = apvts.getRawParameterValue("LOOPER_MODE");
+    loopWritePos = 0; loopReadPos = 0; loopLength = 0; wasLooperRec = false;
 
     juce::dsp::ProcessSpec spec{ sampleRate, (juce::uint32)samplesPerBlock, (juce::uint32)numChannels };
 
@@ -614,8 +619,26 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             currentSampleR = mid - side;
         }
 
+        const bool killDry = (pKillDry != nullptr && pKillDry->load() > 0.5f);
+        const bool looperRec = (pLooperRec != nullptr && pLooperRec->load() > 0.5f);
+        const bool looperOdub = (pLooperOdub != nullptr && pLooperOdub->load() > 0.5f);
+        const bool looperRev = (pLooperRev != nullptr && pLooperRev->load() > 0.5f);
+        const int looperMode = (pLooperMode != nullptr) ? static_cast<int>(pLooperMode->load()) : 1;
+
+        if (looperRec && !wasLooperRec) {
+            loopWritePos = 0;
+            loopLength = 0;
+            loopReadPos = 0;
+        }
+        if (!looperRec && wasLooperRec && loopWritePos > 0) {
+            loopLength = loopWritePos;
+            loopReadPos = looperRev ? (loopLength - 1) : 0;
+        }
+        wasLooperRec = looperRec;
+
         for (int ch = 0; ch < activeChannels; ++ch) {
             float dryInput = buffer.getSample(ch, i);
+            if (!std::isfinite(dryInput)) dryInput = 0.0f;
             float normalizedWet = (ch == 0 ? currentSampleL * normL : currentSampleR * normR);
             float wetRaw = std::tanh(normalizedWet); 
             
@@ -624,8 +647,25 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             mdlDelay.pushSample(ch, wetRaw);
             float wet = mdlDelay.popSample(ch);
             if (!std::isfinite(wet)) wet = 0.0f;
-            
-            float finalSample = (dryInput * (1.0f - mixS) + (wet * masterWetS) * mixS) * gainS;
+
+            // Phrase Looper (loopBuffer) record / overdub / playback
+            float loopSample = 0.0f;
+            if (maxHoldSamples > 0 && ch < loopBuffer.getNumChannels()) {
+                if (looperRec && loopWritePos < maxHoldSamples) {
+                    const float recIn = (looperMode == 2) ? wet : dryInput;
+                    loopBuffer.setSample(ch, loopWritePos, recIn);
+                } else if (loopLength > 0) {
+                    loopSample = loopBuffer.getSample(ch, loopReadPos) * loopLevelVal;
+                    if (looperOdub) {
+                        const float existing = loopBuffer.getSample(ch, loopReadPos);
+                        const float odubIn = (looperMode == 2) ? wet : dryInput;
+                        loopBuffer.setSample(ch, loopReadPos, std::tanh(existing * 0.92f + odubIn * 0.85f));
+                    }
+                }
+            }
+
+            const float dryTerm = killDry ? 0.0f : (dryInput * (1.0f - mixS));
+            float finalSample = (dryTerm + (wet * masterWetS) * mixS + loopSample) * gainS;
             buffer.setSample(ch, i, finalSample);
 
             // Feed scope buffer with channel 0 output for real-time grain visualizer / scope
@@ -639,6 +679,15 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
                 if (!std::isfinite(fb)) fb = 0.0f;
                 delayBuffer.setSample(ch, writeIdx, std::tanh(dryInput + fb));
             }
+        }
+
+        if (looperRec && maxHoldSamples > 0) {
+            loopWritePos = std::min(loopWritePos + 1, maxHoldSamples);
+        } else if (loopLength > 0) {
+            if (looperRev)
+                loopReadPos = (loopReadPos <= 0) ? (loopLength - 1) : (loopReadPos - 1);
+            else
+                loopReadPos = (loopReadPos + 1) % loopLength;
         }
         
         if (!freeze) {
@@ -679,4 +728,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         peak = std::max(peak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
     float alphaOut = peak > outputFollower ? 0.05f : 0.005f; 
     outputFollower = alphaOut * peak + (1.0f - alphaOut) * outputFollower;
+    uiWriteIdx.store(writeIdx, std::memory_order_relaxed);
+    uiOutputFollower.store(outputFollower, std::memory_order_relaxed);
+    uiActiveGrainCount.store(currentActiveGrainCount, std::memory_order_relaxed);
 }
