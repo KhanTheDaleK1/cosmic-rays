@@ -1333,41 +1333,98 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
         g.fillRect (stripeX + i * rectW, stripeY, rectW, 3.0f);
     }
 
-    g.setColour (juce::Colour (0xFFE2E8F0));
-    if (logoImage.isValid()) {
-        const float aspect = static_cast<float>(logoImage.getWidth()) / static_cast<float>(juce::jmax(1, logoImage.getHeight()));
-        const float badgeH = 58.0f;
-        const float badgeW = badgeH * aspect;
-        auto logoBounds = juce::Rectangle<float>(24.0f, 10.0f, badgeW, badgeH);
+    // Tape-Echo-inspired 1970s Illuminated Very Good Crest + "VERY GOOD - COSMIC RAYS"
+    {
+        const float halogen = CustomLookAndFeel::getHalogenFlicker();
+        const float logoCx = 56.0f;
+        const float logoCy = 38.0f;
+        const float hexR = 26.0f;
 
-        g.setColour(juce::Colours::black.withAlpha(0.55f));
-        g.fillRoundedRectangle(logoBounds.translated(1.5f, 2.0f), 5.0f);
+        auto makeHex = [&](float r) {
+            juce::Path hp;
+            for (int k = 0; k < 6; ++k) {
+                const float a = -juce::MathConstants<float>::halfPi + static_cast<float>(k) * (juce::MathConstants<float>::pi / 3.0f);
+                const float px = logoCx + std::cos(a) * r;
+                const float py = logoCy + std::sin(a) * r;
+                if (k == 0) hp.startNewSubPath(px, py);
+                else        hp.lineTo(px, py);
+            }
+            hp.closeSubPath();
+            return hp;
+        };
 
-        juce::Path logoClip;
-        logoBounds = logoBounds.reduced(0.5f);
-        logoClip.addRoundedRectangle(logoBounds, 5.0f);
+        const auto outerHex = makeHex(hexR);
+        const auto innerHex = makeHex(hexR - 3.2f);
 
-        g.saveState();
-        g.reduceClipRegion(logoClip);
-        g.setColour(juce::Colours::white); // Reset full opacity before drawImageWithin!
-        g.drawImageWithin(logoImage, (int)logoBounds.getX(), (int)logoBounds.getY(), (int)logoBounds.getWidth(), (int)logoBounds.getHeight(),
-                          juce::RectanglePlacement::centred);
-        g.restoreState();
+        g.setColour(juce::Colour(0xff0b0d12));
+        g.fillPath(outerHex);
+        g.setColour(juce::Colour(0x77000000));
+        g.strokePath(outerHex, juce::PathStrokeType(2.2f), juce::AffineTransform::translation(0.8f, 1.0f));
+        g.setColour(juce::Colour(0x5594a3b8));
+        g.strokePath(outerHex, juce::PathStrokeType(1.4f));
+        g.setColour(juce::Colour(0x3064748b));
+        g.strokePath(innerHex, juce::PathStrokeType(0.9f));
 
-        g.setColour(juce::Colours::white.withAlpha(0.22f));
-        g.drawRoundedRectangle(logoBounds, 5.0f, 1.0f);
+        // Warm halogen glow behind plastic filter windows
+        juce::ColourGradient halo(juce::Colour(0xfff59e0b).withAlpha(0.18f * halogen), logoCx, logoCy - 4.0f,
+                                  juce::Colours::transparentBlack, logoCx + hexR * 0.9f, logoCy + hexR * 0.9f, true);
+        g.setGradientFill(halo);
+        g.fillEllipse(logoCx - hexR * 0.85f, logoCy - hexR * 0.85f, hexR * 1.7f, hexR * 1.5f);
 
-        const float tx = logoBounds.getRight() + 14.0f;
-        g.setColour(juce::Colour(0xFFE2E8F0));
-        g.setFont(juce::FontOptions("Helvetica", 21.0f, juce::Font::bold));
-        g.drawText("COSMIC RAYS", (int)tx, 14, 220, 24, juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xFF94A3B8));
-        g.setFont(juce::FontOptions("Courier", 10.5f, juce::Font::bold));
-        g.drawText("VERY GOOD // GRANULAR LAB", (int)tx, 40, 230, 16, juce::Justification::centredLeft, false);
-    } else {
-        g.setColour(juce::Colour(0xFFE2E8F0));
-        g.setFont(juce::FontOptions("Helvetica", 28.0f, juce::Font::bold));
-        g.drawFittedText("COSMIC RAYS", headerArea.withTrimmedLeft(26).withTrimmedBottom(25).toNearestInt(), juce::Justification::centredLeft, 1);
+        // Orange plastic-filter VU arc + ticks + needle
+        const float arcCx = logoCx;
+        const float arcCy = logoCy + 3.0f;
+        const float arcR = 16.5f;
+        juce::Path vuArc;
+        vuArc.addCentredArc(arcCx, arcCy, arcR, arcR, 0.0f, -0.92f, 0.92f, true);
+        vuArc.addCentredArc(arcCx, arcCy, arcR - 6.0f, arcR - 6.0f, 0.0f, 0.92f, -0.92f, false);
+        vuArc.closeSubPath();
+
+        g.setColour(juce::Colour(0xfff97316).withAlpha(0.28f * halogen));
+        g.strokePath(vuArc, juce::PathStrokeType(2.6f));
+        g.setColour(juce::Colour(0xfff59e0b).withAlpha(0.84f * halogen));
+        g.strokePath(vuArc, juce::PathStrokeType(1.1f));
+
+        for (int t = 0; t <= 6; ++t) {
+            const float a = -0.82f + (static_cast<float>(t) / 6.0f) * 1.64f;
+            const float r1 = arcR - 4.8f;
+            const float r2 = arcR - (t % 2 == 0 ? 1.2f : 2.8f);
+            g.drawLine(arcCx + std::sin(a) * r1, arcCy - std::cos(a) * r1,
+                       arcCx + std::sin(a) * r2, arcCy - std::cos(a) * r2, t % 2 == 0 ? 1.1f : 0.7f);
+        }
+        const float needleAng = -0.34f;
+        g.drawLine(arcCx, arcCy - 3.5f,
+                   arcCx + std::sin(needleAng) * (arcR - 0.8f), arcCy - std::cos(needleAng) * (arcR - 0.8f), 1.3f);
+
+        // Green plastic-filter waveform trace across middle
+        juce::Path wave;
+        const float waveW = hexR * 1.40f;
+        const float waveY = logoCy + 4.0f;
+        for (int s = 0; s <= 40; ++s) {
+            const float u = (static_cast<float>(s) / 40.0f) * 2.0f - 1.0f;
+            const float env = std::exp(-u * u * 3.8f);
+            const float yOff = -std::cos(u * 12.0f) * 6.5f * env;
+            const float wx = logoCx + u * (waveW * 0.5f);
+            const float wy = waveY + yOff;
+            if (s == 0) wave.startNewSubPath(wx, wy);
+            else        wave.lineTo(wx, wy);
+        }
+        g.setColour(juce::Colour(0xff22c55e).withAlpha(0.32f * halogen));
+        g.strokePath(wave, juce::PathStrokeType(3.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(juce::Colour(0xff34d399).withAlpha(0.90f * halogen));
+        g.strokePath(wave, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        // Illuminated nameplate: "VERY GOOD - COSMIC RAYS"
+        const float tx = 94.0f;
+        g.setColour(juce::Colour(0x55f59e0b).withMultipliedAlpha(halogen));
+        g.setFont(juce::FontOptions("Helvetica", 18.5f, juce::Font::bold));
+        g.drawText("VERY GOOD - COSMIC RAYS", (int)tx + 1, 16, 290, 24, juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xfffef3c7).withMultipliedAlpha(0.88f + 0.12f * halogen));
+        g.drawText("VERY GOOD - COSMIC RAYS", (int)tx, 15, 290, 24, juce::Justification::centredLeft, false);
+
+        g.setColour(juce::Colour(0xff94a3b8));
+        g.setFont(juce::FontOptions("Courier", 10.0f, juce::Font::bold));
+        g.drawText("ACOUSTIC LABS // 256-GRAIN LAB", (int)tx, 41, 290, 16, juce::Justification::centredLeft, false);
     }
 
     g.setColour (juce::Colour (0xFF94A3B8));
