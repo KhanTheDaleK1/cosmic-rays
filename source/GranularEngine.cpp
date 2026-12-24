@@ -101,7 +101,7 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     limiter.prepare(spec); limiter.setThreshold(-0.1f); limiter.setRelease(50.0f);
     
     currentFilterMode = juce::dsp::LadderFilterMode::LPF12; 
-    fxChain.get<0>().setMode(currentFilterMode);
+    fxChain.get<1>().setMode(currentFilterMode);
     fxChain.get<2>().setMix(0.0f); 
 
     for (auto* s : {&smoothActivity, &smoothTime, &smoothShape, &smoothRepeats, &smoothFilter, &smoothSpace, &smoothMix, &smoothGain, &smoothLoopLevel, &smoothDrift, &smoothSnap, &smoothMasterWetVol, &smoothLoopFade, &smoothSpray, &smoothSpread, &smoothEnvFollower, &smoothPitchJitter, &smoothRevProb, &smoothModRate, &smoothModDepth, &smoothStereoWidth}) {
@@ -284,38 +284,30 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
                 g.velocity = (stepCount % 2 == 0) ? 1.5f : 1.0f; 
             }
             else {
+                // Seq D: Interlocking rhythmic layers + bit-crushed sub-octave at high Activity
                 float choices[] = { 0.5f, 1.0f, 1.5f, 2.0f };
-                g.velocity = choices[juce::jmin(3, (int)(dist(rng) * 4.0f))];
+                g.velocity = (activity > 0.7f && s % 2 == 1) ? 0.5f : choices[juce::jmin(3, (int)(dist(rng) * 4.0f))];
+                g.bitCrush = (activity > 0.5f) ? 0.28f : 0.45f;
             }
             g.targetVelocity = g.velocity;
         }
         else if (algo == 2) {
-            // Glide: Smooth Pitch Trajectory (reaches target at 75% of grain so target pitch rings cleanly)
+            // Glide: Microcosm A (0.5<->1.0), B (2.0<->0.5), C (1.0<->2.0), D (dual opposite)
             g.length = juce::jlimit(2048.0f, (float)fs * 0.7f, lenBase * (0.7f + repeats * 0.9f));
+            const bool alt = ((stepCount + s) % 2 == 0);
             if (mode == 0) {
-                // Mode A: Lush downward octave glide (1.0 -> 0.5)
-                g.velocity = 1.0f;
-                g.targetVelocity = 0.5f;
+                g.velocity = alt ? 0.5f : 1.0f;
+                g.targetVelocity = alt ? 1.0f : 0.5f;
             } else if (mode == 1) {
-                // Mode B: Shimmering upward octave glide (1.0 -> 2.0)
-                g.velocity = 1.0f;
-                g.targetVelocity = 2.0f;
+                g.velocity = alt ? 2.0f : 0.5f;
+                g.targetVelocity = alt ? 0.5f : 2.0f;
             } else if (mode == 2) {
-                // Mode C: Stereo interlocking fifth/octave glides (up & down)
-                const bool up = ((stepCount + s) % 2 == 0);
-                g.pan = juce::jlimit(0.15f, 0.85f, 0.5f + (up ? -1.0f : 1.0f) * (0.15f + spread * 0.3f));
-                if (up) {
-                    g.velocity = 1.0f;
-                    g.targetVelocity = (stepCount % 4 == 0) ? 2.0f : 1.5f;
-                } else {
-                    g.velocity = 1.5f;
-                    g.targetVelocity = 1.0f;
-                }
+                g.velocity = alt ? 1.0f : 2.0f;
+                g.targetVelocity = alt ? 2.0f : 1.0f;
             } else {
-                // Mode D: Stepped harmonic intervals
-                float intervals[] = { 1.0f, 1.25f, 1.5f, 2.0f, 1.0f, 0.75f, 0.5f };
-                g.velocity = intervals[stepCount % 7];
-                g.targetVelocity = g.velocity;
+                g.pan = juce::jlimit(0.15f, 0.85f, 0.5f + (alt ? -1.0f : 1.0f) * (0.15f + spread * 0.3f));
+                g.velocity = 1.0f;
+                g.targetVelocity = alt ? 2.0f : 0.5f;
             }
             g.acceleration = (g.targetVelocity - g.velocity) / (g.length * 0.75f);
         }
@@ -369,6 +361,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             else {
                 g.velocity = (dist(rng) < 0.5f) ? 1.5f : 1.0f;
                 g.reverse = (dist(rng) < 0.3f); 
+                g.bitCrush = 0.28f;
             }
             g.targetVelocity = g.velocity;
             g.windowType = 3; 
@@ -382,34 +375,35 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             else {
                 g.velocity = (dist(rng) < 0.5f) ? 0.5f : 2.0f; 
                 g.length *= 0.65f;
+                g.bitCrush = 0.25f;
             }
             g.targetVelocity = g.velocity;
         }
         else if (algo == 8) {
-            // Arp: Musical step-synced arpeggio runs (full step note length, equal-temperament intervals)
-            g.length = juce::jlimit(2400.0f, (float)fs * 0.55f, samplesPerStep * (0.85f + activity * 0.35f));
-            offset = (0.012f + spray * 0.08f * dist(rng)) * (float)fs;
+            // Arp: Sequences recent note onsets into arpeggios (Microcosm manual A-D)
+            const int numSteps = 2 + (int)(activity * 6.0f);
+            g.length = juce::jlimit(2400.0f, (float)fs * 0.55f, samplesPerStep * 0.9f);
+            offset = samplesPerStep * (float)(stepCount % numSteps) + (0.012f + spray * 0.04f * dist(rng)) * (float)fs;
             g.pan = juce::jlimit(0.15f, 0.85f, 0.5f + ((stepCount % 2 == 0 ? -1.0f : 1.0f) * spread * 0.3f));
             if (mode == 0) {
-                // Mode A: Octaves + Fifths (universal for major & minor)
-                float seq[] = { 1.0f, 1.5f, 2.0f, 1.5f };
-                g.velocity = seq[stepCount % 4];
+                // Mode A: Basic arpeggios of most recent played notes (1.0x)
+                g.velocity = 1.0f;
             }
             else if (mode == 1) {
-                // Mode B: Major triad + octave (1, M3, P5, 8va)
-                float seq[] = { 1.0f, 1.25992f, 1.49831f, 2.0f };
+                // Mode B: Pitch-shifted playback speeds
+                float seq[] = { 1.0f, 1.5f, 2.0f, 0.5f };
                 g.velocity = seq[stepCount % 4];
             }
             else if (mode == 2) {
-                // Mode C: Minor triad + octave (1, m3, P5, 8va)
-                float seq[] = { 1.0f, 1.18921f, 1.49831f, 2.0f };
-                g.velocity = seq[stepCount % 4];
+                // Mode C: Random filter value per arpeggio step
+                g.velocity = (stepCount % 2 == 0) ? 1.0f : 1.5f;
+                g.filterCutoff = 0.15f + dist(rng) * 0.85f;
             }
             else {
-                // Mode D: Octave + fifth random walk (1 octave down to 1 octave up)
-                lastStep = juce::jlimit(0, 4, lastStep + (dist(rng) < 0.5f ? -1 : 1));
-                float scales[] = { 0.5f, 0.74915f, 1.0f, 1.49831f, 2.0f };
-                g.velocity = scales[lastStep];
+                // Mode D: Bit-crushed complex arpeggios
+                float scales[] = { 0.5f, 1.0f, 1.5f, 2.0f };
+                g.velocity = scales[stepCount % 4];
+                g.bitCrush = 0.25f;
             }
             g.targetVelocity = g.velocity;
         }
@@ -425,24 +419,22 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             g.velocity = 1.0f; g.targetVelocity = 1.0f;
         }
         else if (algo == 10) {
-            // Warp: Tape-warped delay echoes
+            // Warp: Microcosm A (env filter), B (resonant filter), C (pitch-shifted taps), D (2x crossfade)
             g.length = juce::jlimit(2048.0f, (float)fs * 0.65f, samplesPerStep * 0.9f);
             offset = samplesPerStep * (1.0f + 0.5f * (float)s);
             g.velocity = 1.0f;
             if (mode == 0) {
-                float flutter = std::sin(grainClock * 0.15f) * 0.012f;
-                g.velocity = 1.0f + flutter;
-                g.targetVelocity = g.velocity;
+                g.filterCutoff = juce::jlimit(0.15f, 1.0f, 0.25f + envFollower * 2.5f);
             } else if (mode == 1) {
-                g.targetVelocity = 0.88f; // Tape slow-down sag
+                g.filterCutoff = 0.35f;
+                g.brightness = 1.35f;
             } else if (mode == 2) {
-                g.velocity = 0.92f;
-                g.targetVelocity = 1.06f; // Tape speed-up swell
+                float p[] = { 1.0f, 1.5f, 2.0f, 0.5f };
+                g.velocity = p[(stepCount + s) % 4];
             } else {
-                g.velocity = (stepCount % 2 == 0) ? 0.96f : 1.04f;
-                g.targetVelocity = 1.0f;
+                g.velocity = (s % 2 == 0) ? 1.0f : 2.0f;
             }
-            g.acceleration = (g.targetVelocity - g.velocity) / (g.length * 0.8f);
+            g.targetVelocity = g.velocity;
         }
 
         g.length = std::max(100.0f, std::min(g.length, (float)maxDelaySamples - 100.0f));
@@ -677,6 +669,13 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
                     sR = states[1].y1 * g.brightness;
                 }
 
+                if (g.bitCrush < 0.99f) {
+                    const float steps = 4.0f + g.bitCrush * 60.0f;
+                    sL = std::round(sL * steps) / steps;
+                    if (numChannels > 1)
+                        sR = std::round(sR * steps) / steps;
+                }
+
                 currentSampleL += sL;
                 if (numChannels > 1) currentSampleR += sR;
 
@@ -808,13 +807,13 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     const float spaceS = smoothSpace.getCurrentValue();
 
     float cutoffFreq = 20.0f * std::pow(1000.0f, filterS);
-    auto& filter = fxChain.get<0>();
+    auto& filter = fxChain.get<1>();
     filter.setCutoffFrequencyHz(cutoffFreq);
     filter.setResonance(resVal * 0.9f);
 
     static constexpr float kRevRoomScale[4] = { 0.45f, 0.68f, 0.85f, 0.98f };
     static constexpr float kRevDamp[4]      = { 0.65f, 0.50f, 0.38f, 0.25f };
-    auto& reverb = fxChain.get<1>();
+    auto& reverb = fxChain.get<0>();
     juce::dsp::Reverb::Parameters reverbParams;
     reverbParams.roomSize = juce::jlimit(0.0f, 1.0f, spaceS * kRevRoomScale[reverbMode]);
     reverbParams.damping = kRevDamp[reverbMode];

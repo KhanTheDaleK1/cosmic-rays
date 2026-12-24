@@ -121,7 +121,7 @@ private:
     float grainClock = 0.0f;
     int stepCount = 0;
     // bool holdLocked = false;
-    juce::dsp::ProcessorChain<juce::dsp::LadderFilter<float>, juce::dsp::Reverb, juce::dsp::Chorus<float>> fxChain;
+    juce::dsp::ProcessorChain<juce::dsp::Reverb, juce::dsp::LadderFilter<float>, juce::dsp::Chorus<float>> fxChain;
     juce::dsp::LadderFilterMode currentFilterMode;
     std::vector<std::unique_ptr<juce::dsp::DelayLine<float>>> diffusers;
     std::vector<float> diffuserPhases;
