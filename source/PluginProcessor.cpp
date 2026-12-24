@@ -81,6 +81,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CosmicRaysAudioProcessor::cr
     params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "LOOPER_ODUB", 1 }, "Looper Overdub", false));
     params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "LOOPER_QUANT", 1 }, "Quantize", false));
     params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "LOOPER_REV", 1 }, "Reverse", false));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "LOOPER_SPEED", 1 }, "Looper Speed", 0.25f, 4.0f, 1.0f));
 
     // FX Master Controls
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "MASTER_WET_VOL", 1 }, "Effect Volume", 0.0f, 2.0f, 1.0f));

@@ -114,6 +114,7 @@ private:
     int holdWriteIdx = 0;
     int preparedChannels = 2;
     int loopWritePos = 0, loopReadPos = 0, loopLength = 0;
+    float loopReadPosF = 0.0f;
     bool wasLooperRec = false;
     
     // --- Physics & LFO State ---
@@ -198,6 +199,7 @@ private:
     std::atomic<float>* pSubdiv = nullptr;
     std::atomic<float>* pReverbMode = nullptr;
     std::atomic<float>* pTrails = nullptr;
+    std::atomic<float>* pLooperSpeed = nullptr;
 
     float granuleSpawnTimer = 0.0f;
     int strumCooldown = 0;

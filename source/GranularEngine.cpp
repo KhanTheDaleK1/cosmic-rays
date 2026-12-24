@@ -25,7 +25,7 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     maxHoldSamples = static_cast<int>(sampleRate * 1.0);  
     delayBuffer.setSize(numChannels, maxDelaySamples);
     holdBuffer.setSize(numChannels, maxHoldSamples);
-    loopBuffer.setSize(numChannels, (int)(sampleRate * 30.0)); 
+    loopBuffer.setSize(numChannels, static_cast<int>(sampleRate * 60.0)); // 60s stereo Phrase Looper (Microcosm parity)
     
     delayBuffer.clear(); holdBuffer.clear(); loopBuffer.clear(); 
     holdWriteIdx = 0; mdlPhase = 0.0f; mdlPhase2 = 0.0f; mdlPhase3 = 0.0f;
@@ -72,7 +72,8 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     pSubdiv = apvts.getRawParameterValue("SUBDIV");
     pReverbMode = apvts.getRawParameterValue("REVERB_MODE");
     pTrails = apvts.getRawParameterValue("TRAILS");
-    loopWritePos = 0; loopReadPos = 0; loopLength = 0; wasLooperRec = false;
+    pLooperSpeed = apvts.getRawParameterValue("LOOPER_SPEED");
+    loopWritePos = 0; loopReadPos = 0; loopReadPosF = 0.0f; loopLength = 0; wasLooperRec = false;
     granuleSpawnTimer = 0.0f; strumCooldown = 0;
     fbLpState[0] = fbLpState[1] = 0.0f;
     fbHpState[0] = fbHpState[1] = 0.0f;
@@ -258,30 +259,32 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         g.pan = juce::jlimit(0.0f, 1.0f, 0.5f + (dist(rng) - 0.5f) * (spread + activity * 0.2f));
 
         if (algo == 0) {
-            // Mosaic: Crisp interlocking octave/fifth micro-loops
+            // Mosaic: Microcosm A (1x/2x), B (1x/0.5x), C (2x), D (0.5x/1x/2x/4x)
             if (mode == 0)      g.velocity = (s % 2 == 0) ? 1.0f : 2.0f;
             else if (mode == 1) g.velocity = (s % 2 == 0) ? 1.0f : 0.5f;
-            else if (mode == 2) g.velocity = (dist(rng) < 0.65f) ? 2.0f : 1.5f;
+            else if (mode == 2) g.velocity = 2.0f;
             else {
-                float ss[] = { 0.5f, 1.0f, 1.5f, 2.0f };
+                float ss[] = { 0.5f, 1.0f, 2.0f, 4.0f };
                 g.velocity = ss[juce::jmin(3, (int)(dist(rng) * 4.0f))];
             }
             g.targetVelocity = g.velocity;
             g.length = juce::jlimit(2048.0f, (float)fs * 0.65f, lenBase * (0.5f + repeats * 0.8f));
         }
         else if (algo == 1) {
-            // Seq: Rearranged rhythmic sequences
-            g.length = juce::jlimit(1024.0f, (float)fs * 0.45f, lenBase * (0.4f + repeats * 0.6f));
+            // Seq: Microcosm A (filtered random), B (1x/0.5x + sustainer), C (filter sweeps), D (bit-crushed sub)
+            g.length = juce::jlimit(1024.0f, (float)fs * 0.55f, lenBase * (0.4f + repeats * 0.6f));
             if (mode == 0) {
                 g.velocity = (stepCount % 2 == 0) ? 1.0f : 0.5f;
-                if (dist(rng) > activity) g.velocity = 1.0f; 
+                if (dist(rng) > activity) g.velocity = 1.0f;
+                g.filterCutoff = 0.25f + dist(rng) * (0.75f * (1.0f - activity * 0.4f));
             }
             else if (mode == 1) {
-                float arp[] = { 1.0f, 1.25f, 1.5f, 2.0f }; 
-                g.velocity = arp[stepCount % 4];
+                g.velocity = (stepCount % 2 == 0) ? 1.0f : 0.5f;
+                if (activity > 0.85f && s == 0) g.length *= 1.8f; // Sustainer layer at high Activity
             }
             else if (mode == 2) {
-                g.velocity = (stepCount % 2 == 0) ? 1.5f : 1.0f; 
+                g.velocity = (stepCount % 2 == 0) ? 1.5f : 1.0f;
+                g.filterCutoff = 0.20f + 0.75f * (0.5f + 0.5f * std::sin((float)stepCount * 0.7f));
             }
             else {
                 // Seq D: Interlocking rhythmic layers + bit-crushed sub-octave at high Activity
@@ -325,30 +328,43 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             g.filterCutoff = 0.5f + (1.0f - activity) * 0.4f;
         }
         else if (algo == 4) {
-            // Tunnel: Resonant drones
+            // Tunnel: Microcosm A (length LFO), B (sub-octave + filter sweep), C (resonant), D (envelope length)
             g.length = juce::jlimit(6144.0f, (float)fs * 1.1f, lenBase * (1.2f + repeats * 1.0f));
-            if (mode == 0)      g.velocity = 1.0f;
-            else if (mode == 1) g.velocity = 0.5f; 
-            else if (mode == 2) {
-                g.length *= (0.8f + 0.4f * std::sin(grainClock * 0.1f));
+            if (mode == 0) {
                 g.velocity = 1.0f;
+                g.length *= (0.65f + 0.65f * (0.5f + 0.5f * std::sin(grainClock * 0.08f)));
+            }
+            else if (mode == 1) {
+                g.velocity = 0.5f;
+                g.filterCutoff = 0.15f + 0.65f * (0.5f + 0.5f * std::sin(grainClock * 0.06f));
+            }
+            else if (mode == 2) {
+                g.velocity = 1.0f;
+                g.filterCutoff = 0.35f;
+                g.brightness = 1.45f;
             }
             else {
                 g.velocity = (s % 2 == 0) ? 0.5f : 1.0f;
+                g.length *= juce::jlimit(0.45f, 1.6f, 0.5f + envFollower * 3.0f);
             }
             g.targetVelocity = g.velocity;
         }
         else if (algo == 5) {
-            // Strum: Pointillistic cascading bursts across stereo field
+            // Strum: Microcosm A (recent note repeat), B (phasing copies), C (cascading chains), D (cascading + 2x)
             g.length = 1800.0f + (activity * 3600.0f); 
-            offset += (float)s * 0.022f * (float)fs;
             g.pan = juce::jlimit(0.1f, 0.9f, 0.5f + ((s % 2 == 0 ? -1.0f : 1.0f) * (0.15f + spread * 0.35f)));
-            if (mode == 0)      g.velocity = (s % 2 == 0) ? 1.0f : 1.5f;
-            else if (mode == 1) g.velocity = (s % 2 == 0) ? 0.5f : 1.0f; 
-            else if (mode == 2) g.velocity = (s % 2 == 0) ? 1.5f : 2.0f; 
-            else {
-                float ss[] = { 0.5f, 1.0f, 1.5f, 2.0f };
-                g.velocity = ss[juce::jmin(3, (int)(dist(rng) * 4.0f))]; 
+            if (mode == 0) {
+                offset = 0.015f * (float)fs;
+                g.velocity = 1.0f;
+            } else if (mode == 1) {
+                offset = (0.012f + (float)s * 0.004f) * (float)fs;
+                g.velocity = 1.0f;
+            } else if (mode == 2) {
+                offset += (float)s * 0.024f * (float)fs;
+                g.velocity = (s % 2 == 0) ? 1.0f : 1.5f;
+            } else {
+                offset += (float)s * 0.022f * (float)fs;
+                g.velocity = (s % 2 == 0) ? 1.0f : 2.0f;
             }
             g.targetVelocity = g.velocity;
         }
@@ -408,13 +424,13 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             g.targetVelocity = g.velocity;
         }
         else if (algo == 9) {
-            // Pattern: Rhythmic multi-tap delay with stereo ping-pong
+            // Pattern: 4 distinct rhythmic multi-tap patterns with stereo ping-pong
             g.length = juce::jlimit(1024.0f, (float)fs * 0.5f, samplesPerStep * 0.85f);
             g.pan = juce::jlimit(0.1f, 0.9f, (s % 2 == 0) ? (0.5f - spread * 0.4f) : (0.5f + spread * 0.4f));
-            if (mode == 0)      offset = samplesPerStep * (float)(s + 1); 
-            else if (mode == 1) offset = samplesPerStep * (0.75f * (float)(s + 1)); 
-            else if (mode == 2) offset = samplesPerStep * (float)((stepCount + s) % 4 + 1) * 0.5f; 
-            else                offset = samplesPerStep * (0.5f + 0.5f * (float)s) + (float)fs * 0.03f * dist(rng); 
+            if (mode == 0)      offset = samplesPerStep * (float)(s + 1);
+            else if (mode == 1) offset = samplesPerStep * (0.75f * (float)(s + 1));
+            else if (mode == 2) { static constexpr float p3[4] = {0.5f, 1.5f, 2.0f, 3.5f}; offset = samplesPerStep * p3[s & 3]; }
+            else                { static constexpr float p4[4] = {0.333f, 0.666f, 1.333f, 2.0f}; offset = samplesPerStep * p4[s & 3]; }
             
             g.velocity = 1.0f; g.targetVelocity = 1.0f;
         }
@@ -495,6 +511,10 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         delayBuffer.clear();
         holdBuffer.clear();
         loopBuffer.clear();
+        loopWritePos = 0;
+        loopLength = 0;
+        loopReadPos = 0;
+        loopReadPosF = 0.0f;
     }
     
     // Cache Parameter Values (Atomic loads once per block - FAST)
@@ -721,15 +741,20 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         const bool looperOdub = (pLooperOdub != nullptr && pLooperOdub->load() > 0.5f);
         const bool looperRev = (pLooperRev != nullptr && pLooperRev->load() > 0.5f);
         const int looperMode = (pLooperMode != nullptr) ? static_cast<int>(pLooperMode->load()) : 1;
+        const float looperSpeed = (pLooperSpeed != nullptr) ? juce::jlimit(0.25f, 4.0f, pLooperSpeed->load()) : 1.0f;
+        const float loopFadeVal = smoothLoopFade.getNextValue();
+        const int maxLoopSamples = loopBuffer.getNumSamples();
 
         if (looperRec && !wasLooperRec) {
             loopWritePos = 0;
             loopLength = 0;
             loopReadPos = 0;
+            loopReadPosF = 0.0f;
         }
         if (!looperRec && wasLooperRec && loopWritePos > 0) {
             loopLength = loopWritePos;
             loopReadPos = looperRev ? (loopLength - 1) : 0;
+            loopReadPosF = static_cast<float>(loopReadPos);
         }
         wasLooperRec = looperRec;
 
@@ -745,18 +770,28 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             float wet = mdlDelay.popSample(ch);
             if (!std::isfinite(wet)) wet = 0.0f;
 
-            // Phrase Looper (loopBuffer) record / overdub / playback
+            // Phrase Looper (60s stereo loopBuffer) record / overdub / fractional-speed playback + boundary fade
             float loopSample = 0.0f;
-            if (maxHoldSamples > 0 && ch < loopBuffer.getNumChannels()) {
-                if (looperRec && loopWritePos < maxHoldSamples) {
+            if (maxLoopSamples > 0 && ch < loopBuffer.getNumChannels()) {
+                if (looperRec && loopWritePos < maxLoopSamples) {
                     const float recIn = (looperMode == 2) ? wet : dryInput;
                     loopBuffer.setSample(ch, loopWritePos, recIn);
-                } else if (loopLength > 0) {
-                    loopSample = loopBuffer.getSample(ch, loopReadPos) * loopLevelVal;
+                } else if (loopLength > 1) {
+                    const int i0 = ((int)std::floor(loopReadPosF)) % loopLength;
+                    const int i1 = (i0 + 1) % loopLength;
+                    const float frac = loopReadPosF - std::floor(loopReadPosF);
+                    const float s0 = loopBuffer.getSample(ch, i0);
+                    const float s1 = loopBuffer.getSample(ch, i1);
+                    float env = 1.0f;
+                    const float fadeSamples = juce::jmax(64.0f, (1.0f - loopFadeVal) * juce::jmin((float)loopLength * 0.25f, (float)fs * 2.0f) + 64.0f);
+                    if (loopReadPosF < fadeSamples) env = loopReadPosF / fadeSamples;
+                    else if ((float)loopLength - loopReadPosF < fadeSamples) env = ((float)loopLength - loopReadPosF) / fadeSamples;
+                    loopSample = (s0 + frac * (s1 - s0)) * loopLevelVal * juce::jlimit(0.0f, 1.0f, env);
                     if (looperOdub) {
-                        const float existing = loopBuffer.getSample(ch, loopReadPos);
+                        const int odubIdx = juce::jlimit(0, loopLength - 1, i0);
+                        const float existing = loopBuffer.getSample(ch, odubIdx);
                         const float odubIn = (looperMode == 2) ? wet : dryInput;
-                        loopBuffer.setSample(ch, loopReadPos, std::tanh(existing * 0.92f + odubIn * 0.85f));
+                        loopBuffer.setSample(ch, odubIdx, std::tanh(existing * 0.92f + odubIn * 0.85f));
                     }
                 }
             }
@@ -782,13 +817,17 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             }
         }
 
-        if (looperRec && maxHoldSamples > 0) {
-            loopWritePos = std::min(loopWritePos + 1, maxHoldSamples);
-        } else if (loopLength > 0) {
-            if (looperRev)
-                loopReadPos = (loopReadPos <= 0) ? (loopLength - 1) : (loopReadPos - 1);
-            else
-                loopReadPos = (loopReadPos + 1) % loopLength;
+        if (looperRec && maxLoopSamples > 0) {
+            loopWritePos = std::min(loopWritePos + 1, maxLoopSamples);
+        } else if (loopLength > 1) {
+            if (looperRev) {
+                loopReadPosF -= looperSpeed;
+                while (loopReadPosF < 0.0f) loopReadPosF += (float)loopLength;
+            } else {
+                loopReadPosF += looperSpeed;
+                while (loopReadPosF >= (float)loopLength) loopReadPosF -= (float)loopLength;
+            }
+            loopReadPos = (int)loopReadPosF;
         }
         
         if (!freeze) {
@@ -812,13 +851,13 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     filter.setResonance(resVal * 0.9f);
 
     static constexpr float kRevRoomScale[4] = { 0.45f, 0.68f, 0.85f, 0.98f };
-    static constexpr float kRevDamp[4]      = { 0.65f, 0.50f, 0.38f, 0.25f };
+    static constexpr float kRevDamp[4]      = { 0.35f, 0.68f, 0.38f, 0.25f }; // A=Bright Room, B=Dark Medium, C=Hall, D=Ambient
     auto& reverb = fxChain.get<0>();
     juce::dsp::Reverb::Parameters reverbParams;
     reverbParams.roomSize = juce::jlimit(0.0f, 1.0f, spaceS * kRevRoomScale[reverbMode]);
     reverbParams.damping = kRevDamp[reverbMode];
-    reverbParams.wetLevel = spaceS * 0.65f;
-    reverbParams.dryLevel = 1.0f - (spaceS * 0.25f);
+    reverbParams.wetLevel = spaceS;
+    reverbParams.dryLevel = 1.0f - spaceS;
     reverbParams.width = 1.0f;
     reverb.setParameters(reverbParams);
 
@@ -845,6 +884,13 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     juce::dsp::AudioBlock<float> wetBlock(wetBuffer);
     auto wetSubBlock = wetBlock.getSubBlock(0, (size_t)numSamples);
     fxChain.process(juce::dsp::ProcessContextReplacing<float>(wetSubBlock));
+
+    // Hardware parity: turning FILTER fully CCW (0%) mutes the wet effect completely
+    if (filterS < 0.02f) {
+        const float wetMuteGain = juce::jlimit(0.0f, 1.0f, filterS / 0.02f);
+        for (int ch = 0; ch < std::min(numChannels, preparedChannels); ++ch)
+            wetBuffer.applyGain(ch, 0, numSamples, wetMuteGain);
+    }
 
     // Combine dry/looper with filtered+reverb wet, apply output gain, and feed scope
     const int activeChannelsOut = std::min(numChannels, preparedChannels);
