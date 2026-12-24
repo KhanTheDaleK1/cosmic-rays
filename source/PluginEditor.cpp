@@ -373,14 +373,14 @@ void UpdateOverlayComponent::setLatestVersion(const juce::String& version) {
     installButton.setEnabled(true);
     
 #if JUCE_MAC
-    juce::String assetName = "CosmicRays-Darwin.pkg";
+    juce::String assetName = "CosmicRays-macOS.zip";
 #elif JUCE_WINDOWS
     juce::String assetName = "CosmicRays-Windows.exe";
 #else
     juce::String assetName = "CosmicRays-Linux.deb";
 #endif
 
-    downloadUrl = "https://github.com/KhanTheDaleK1/cosmic-rays/releases/latest/download/" + assetName;
+    downloadUrl = "https://beechem.dev/very-good/downloads/" + assetName;
 }
 
 void UpdateOverlayComponent::paint(juce::Graphics& g) {
@@ -438,8 +438,13 @@ void UpdateOverlayComponent::run() {
         out.writeFromInputStream(*stream, -1);
 
         juce::MessageManager::callAsync([this, tempFile]() {
-            statusLabel.setText("Launching... RELAUNCH DAW AFTER INSTALL!", juce::dontSendNotification);
-            tempFile.startAsProcess();
+            if (tempFile.hasFileExtension("zip")) {
+                statusLabel.setText("Downloaded! Open CosmicRays-macOS.zip -> Install_macOS.command", juce::dontSendNotification);
+                tempFile.revealToUser();
+            } else {
+                statusLabel.setText("Launching... RELAUNCH DAW AFTER INSTALL!", juce::dontSendNotification);
+                tempFile.startAsProcess();
+            }
         });
     } else {
         juce::MessageManager::callAsync([this]() {
@@ -605,13 +610,17 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     timeBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFFCBD5E1));
     timeBox.setColour (juce::GroupComponent::outlineColourId, juce::Colour (0xFF475569));
 
-    auto setupTimeBtn = [&](juce::TextButton& b, const juce::String& text, float val) {
+    auto setupTimeBtn = [&](juce::TextButton& b, const juce::String& text, float val, int subdivIdx) {
         addAndMakeVisible(b); b.setButtonText(text); b.setClickingTogglesState(true);
         b.setRadioGroupId(100); b.setLookAndFeel(&customLookAndFeel);
-        b.onClick = [this, val]() { audioProcessor.apvts.getParameter("TIME")->setValueNotifyingHost(val); };
+        b.onClick = [this, val, subdivIdx]() {
+            audioProcessor.apvts.getParameter("TIME")->setValueNotifyingHost(val);
+            if (auto* sub = audioProcessor.apvts.getParameter("SUBDIV"))
+                sub->setValueNotifyingHost(sub->getNormalisableRange().convertTo0to1((float)subdivIdx));
+        };
     };
-    setupTimeBtn(time1_4Button, "1/4", 0.0f); setupTimeBtn(time1_2Button, "1/2", 0.2f); setupTimeBtn(time1xButton,  "1x",  0.4f);
-    setupTimeBtn(time2xButton,  "2x",  0.6f);  setupTimeBtn(time4xButton,  "4x",  0.8f);  setupTimeBtn(time8xButton,  "8x",  1.0f);
+    setupTimeBtn(time1_4Button, "1/4", 0.0f, 0); setupTimeBtn(time1_2Button, "1/2", 0.2f, 1); setupTimeBtn(time1xButton,  "1x",  0.4f, 2);
+    setupTimeBtn(time2xButton,  "2x",  0.6f, 3); setupTimeBtn(time4xButton,  "4x",  0.8f, 4); setupTimeBtn(time8xButton,  "8x",  1.0f, 4);
     time1xButton.setToggleState(true, juce::dontSendNotification);
 
     addAndMakeVisible (shapeBox); shapeBox.setText ("MODIFIER / MODE");
@@ -729,9 +738,11 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     reverseButton.setClickingTogglesState(true); 
     
     addAndMakeVisible (killDryButton); killDryButton.setButtonText ("KILL DRY");
-    killDryButton.setColour(juce::ToggleButton::textColourId, juce::Colours::black);
+    killDryButton.setColour(juce::ToggleButton::textColourId, juce::Colour(0xFFF8FAFC));
+    killDryButton.setColour(juce::ToggleButton::tickColourId, CustomLookAndFeel::Colors::phosphorGreen);
     addAndMakeVisible (trailsButton); trailsButton.setButtonText ("TRAILS");
-    trailsButton.setColour(juce::ToggleButton::textColourId, juce::Colours::black);
+    trailsButton.setColour(juce::ToggleButton::textColourId, juce::Colour(0xFFF8FAFC));
+    trailsButton.setColour(juce::ToggleButton::tickColourId, CustomLookAndFeel::Colors::phosphorGreen);
     addAndMakeVisible (freezeButton); freezeButton.setButtonText ("FREEZE");
     freezeButton.setLookAndFeel(&customLookAndFeel);
     freezeButton.setClickingTogglesState(true); 
@@ -1272,17 +1283,10 @@ void CosmicRaysAudioProcessorEditor::timerCallback() {
 }
 
 void CosmicRaysAudioProcessorEditor::updateLabels() {
-    if (isFineMode) {
-        filterLabel.setText("RES", juce::dontSendNotification); 
-        repeatsLabel.setText("DEPTH", juce::dontSendNotification); 
-        spaceLabel.setText("MODE", juce::dontSendNotification);
-        algoLabel.setText("RATE", juce::dontSendNotification);
-    } else {
-        filterLabel.setText("FILTER", juce::dontSendNotification); 
-        repeatsLabel.setText("REPEATS", juce::dontSendNotification); 
-        spaceLabel.setText("SPACE", juce::dontSendNotification);
-        algoLabel.setText("ALGO", juce::dontSendNotification);
-    }
+    filterLabel.setText("FILTER", juce::dontSendNotification); 
+    repeatsLabel.setText("REPEATS", juce::dontSendNotification); 
+    spaceLabel.setText("SPACE", juce::dontSendNotification);
+    algoLabel.setText("ALGO", juce::dontSendNotification);
 }
 
 static void drawTastefulCracks(juce::Graphics& g, juce::Rectangle<float> bounds) {
@@ -1480,25 +1484,18 @@ void CosmicRaysAudioProcessorEditor::resized() {
     // 2. Utility Row (Sequential subtraction from 'area' to prevent overlap)
     auto utilityRow = area.removeFromTop(40);
     
-    // Left Group (Tools)
-    undoButton.setBounds (utilityRow.removeFromLeft (60).reduced (2, 5));
-    redoButton.setBounds (utilityRow.removeFromLeft (60).reduced (2, 5));
-    utilityRow.removeFromLeft(5);
+    undoButton.setBounds (utilityRow.removeFromLeft (46).reduced (2, 5));
+    redoButton.setBounds (utilityRow.removeFromLeft (46).reduced (2, 5));
+    categoryBox.setBounds (utilityRow.removeFromLeft (86).reduced (2, 5));
+    presetBox.setBounds   (utilityRow.removeFromLeft (140).reduced (2, 5));
+    algoBox.setBounds     (utilityRow.removeFromLeft (120).reduced (2, 5));
+    windowTypeBox.setBounds (utilityRow.removeFromLeft (82).reduced (2, 5));
+    freezeButton.setBounds (utilityRow.removeFromLeft (68).reduced (2, 5));
     
-    // Calculations for Column alignment
+    tapButton.setBounds (utilityRow.removeFromRight (52).reduced (2, 5));
+    shiftButton.setBounds (utilityRow.removeFromRight (56).reduced (2, 5));
+
     int colW = area.getWidth() / 4;
-    
-    // Center-aligned with Column 2
-    utilityRow.removeFromLeft(colW - 125); // Skip Col 1 width minus undo/redo
-    algoBox.setBounds(utilityRow.removeFromLeft(colW).reduced(5, 5));
-    
-    // Right utility group
-    windowTypeBox.setBounds (utilityRow.removeFromLeft (95).reduced (2, 5));
-    freezeButton.setBounds (utilityRow.removeFromLeft (85).reduced (2, 5));
-    // looperOdubButton removed from here
-    
-    tapButton.setBounds (utilityRow.removeFromRight (65).reduced (2, 5));
-    shiftButton.setBounds (utilityRow.removeFromRight (75).reduced (2, 5));
 
     // 3. Clear space between utility buttons and scopes
     area.removeFromTop(20); 
@@ -1560,34 +1557,35 @@ void CosmicRaysAudioProcessorEditor::resized() {
     setupSliderInCol(mixSlider, mixLabel, col4.removeFromTop(90));
 
     // 4. Footer Area
-    auto footerLeft = footer.removeFromLeft(316); 
+    auto footerLeft = footer.removeFromLeft(290); 
     looperBox.setBounds(footerLeft.reduced(5, 5));
-    auto looperArea = looperBox.getBounds().reduced(10, 16);
-    looperModeBox.setBounds (looperArea.removeFromLeft(75).reduced(0, 6));
-    looperRecButton.setBounds (looperArea.removeFromLeft(55).reduced(5, 8));
-    looperOdubButton.setBounds (looperArea.removeFromLeft(55).reduced(5, 8)); 
+    auto looperArea = looperBox.getBounds().reduced(8, 16);
+    looperModeBox.setBounds (looperArea.removeFromLeft(70).reduced(0, 6));
+    looperRecButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 8));
+    looperOdubButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 8)); 
     
     // Stack Quant and Rev buttons to ensure readability
-    auto toggleArea = looperArea.removeFromLeft(60);
+    auto toggleArea = looperArea;
     quantizeButton.setBounds (toggleArea.removeFromTop(toggleArea.getHeight()/2).reduced(2));
     reverseButton.setBounds (toggleArea.reduced(2));
     
     auto footerRight = footer;
-    setupSliderInCol(gainSlider, gainLabel, footerRight.removeFromRight(84).reduced(2, 2));
+    setupSliderInCol(gainSlider, gainLabel, footerRight.removeFromRight(64).reduced(2, 2));
     
-    // Width calibrated to fit 6 knobs cleanly with labels below (zero overlap)
-    const int smallKnobW = 60;
-    setupSliderInCol(spreadSlider,   spreadLabel,   footerRight.removeFromRight(smallKnobW).reduced(2, 8));
-    setupSliderInCol(spraySlider,    sprayLabel,    footerRight.removeFromRight(smallKnobW).reduced(2, 8));
-    setupSliderInCol(revProbSlider,  revProbLabel,  footerRight.removeFromRight(smallKnobW).reduced(2, 8));
-    setupSliderInCol(jitterSlider,   jitterLabel,   footerRight.removeFromRight(smallKnobW).reduced(2, 8));
-    setupSliderInCol(modDepthSlider, modDepthLabel, footerRight.removeFromRight(smallKnobW).reduced(2, 8));
-    setupSliderInCol(modRateSlider,  modRateLabel,  footerRight.removeFromRight(smallKnobW).reduced(2, 8));
+    // 6 modulation/grain knobs (48px each = 288px) leaving ~114px for KILL DRY / TRAILS / PANIC
+    const int smallKnobW = 48;
+    setupSliderInCol(spreadSlider,   spreadLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(spraySlider,    sprayLabel,    footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(revProbSlider,  revProbLabel,  footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(jitterSlider,   jitterLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(modDepthSlider, modDepthLabel, footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(modRateSlider,  modRateLabel,  footerRight.removeFromRight(smallKnobW).reduced(1, 8));
     
-    auto globalRow = footerRight.reduced(5, 10);
-    killDryButton.setBounds (globalRow.removeFromLeft(90));
-    trailsButton.setBounds (globalRow.removeFromLeft(90));
-    panicButton.setBounds(globalRow.removeFromLeft(90));
+    auto globalRow = footerRight.reduced(4, 6);
+    const int rowH = globalRow.getHeight() / 3;
+    killDryButton.setBounds (globalRow.removeFromTop(rowH).reduced(1));
+    trailsButton.setBounds  (globalRow.removeFromTop(rowH).reduced(1));
+    panicButton.setBounds   (globalRow.reduced(2, 3));
 
     helpOverlay.setBounds(getLocalBounds().reduced(40, 60));
     updateOverlay.setBounds(getLocalBounds().reduced(100, 150));

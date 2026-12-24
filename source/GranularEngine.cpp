@@ -732,12 +732,15 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
                 }
             }
 
-            const float dryTerm = (killDry ? 0.0f : (dryInput * (1.0f - mixS))) * interruptGate;
-            wetBuffer.setSample(ch, i, wet * masterWetS * mixS);
-            buffer.setSample(ch, i, dryTerm + loopSample);
+            const bool trailsActive = (pTrails == nullptr || pTrails->load() > 0.5f);
+            const float wetMixGain = (looperMode == 0) ? 0.0f : mixS;
+            const float dryTerm = (killDry ? 0.0f : (dryInput * (1.0f - wetMixGain))) * interruptGate;
+            const float wetOutSample = (!trailsActive && mixS < 0.01f) ? 0.0f : (wet * masterWetS * wetMixGain);
+            wetBuffer.setSample(ch, i, wetOutSample);
+            buffer.setSample(ch, i, dryTerm + (looperMode == 3 ? 0.0f : loopSample));
 
             if (!freeze) {
-                float fbRaw = wet * repeatsS * 0.78f;
+                float fbRaw = (!trailsActive && mixS < 0.01f) ? 0.0f : (wet * repeatsS * 0.78f);
                 if (!std::isfinite(fbRaw)) fbRaw = 0.0f;
                 // Warm feedback damping (~6.5 kHz LP + ~65 Hz DC/sub-mud HP)
                 const int fbIdx = (ch == 0) ? 0 : 1;
@@ -745,7 +748,8 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
                 const float hpOut = 0.992f * (fbHpState[fbIdx] + fbLpState[fbIdx] - fbHpPrevIn[fbIdx]);
                 fbHpPrevIn[fbIdx] = fbLpState[fbIdx];
                 fbHpState[fbIdx] = hpOut;
-                delayBuffer.setSample(ch, writeIdx, std::tanh(dryInput + hpOut));
+                const float fxIn = dryInput + (looperMode == 3 ? loopSample : 0.0f);
+                delayBuffer.setSample(ch, writeIdx, std::tanh(fxIn + hpOut));
             }
         }
 
