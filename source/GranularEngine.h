@@ -98,7 +98,7 @@ private:
     /**
      * Handles the logic for spawning new grains based on selected algorithm.
      */
-    void scheduleGrains(float activity, float timeMs, float shape, int algo, int currentWriteIdx, const GrainParams& gp);
+    void scheduleGrains(float activity, float timeMs, float shape, int algo, int currentWriteIdx, const GrainParams& gp, bool freezeActive);
 
     // --- Core Memory Partitions ---
     juce::AudioBuffer<float> delayBuffer; // Primary real-time ring buffer
@@ -192,8 +192,15 @@ private:
     std::atomic<float>* pLooperRec = nullptr;
     std::atomic<float>* pLooperOdub = nullptr;
     std::atomic<float>* pLooperMode = nullptr;
-    // std::atomic<float>* pPitchDrift = nullptr;
-    // std::atomic<float>* pSnapStrength = nullptr;
+    std::atomic<float>* pPitchDrift = nullptr;
+    std::atomic<float>* pTempoMode = nullptr;
+    std::atomic<float>* pBpm = nullptr;
+    std::atomic<float>* pSubdiv = nullptr;
+    std::atomic<float>* pReverbMode = nullptr;
+    std::atomic<float>* pTrails = nullptr;
+
+    float granuleSpawnTimer = 0.0f;
+    int strumCooldown = 0;
 
 
     juce::AudioBuffer<float> wetBuffer;

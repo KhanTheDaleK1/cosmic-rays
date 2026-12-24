@@ -66,7 +66,14 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     pLooperRec = apvts.getRawParameterValue("LOOPER_REC");
     pLooperOdub = apvts.getRawParameterValue("LOOPER_ODUB");
     pLooperMode = apvts.getRawParameterValue("LOOPER_MODE");
+    pPitchDrift = apvts.getRawParameterValue("PITCH_DRIFT");
+    pTempoMode = apvts.getRawParameterValue("TEMPO_MODE");
+    pBpm = apvts.getRawParameterValue("BPM");
+    pSubdiv = apvts.getRawParameterValue("SUBDIV");
+    pReverbMode = apvts.getRawParameterValue("REVERB_MODE");
+    pTrails = apvts.getRawParameterValue("TRAILS");
     loopWritePos = 0; loopReadPos = 0; loopLength = 0; wasLooperRec = false;
+    granuleSpawnTimer = 0.0f; strumCooldown = 0;
 
     juce::dsp::ProcessSpec spec{ sampleRate, (juce::uint32)samplesPerBlock, (juce::uint32)numChannels };
 
@@ -120,6 +127,7 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     snap(smoothStereoWidth, pStereoWidth != nullptr ? pStereoWidth->load() : 1.0f);
     snap(smoothSnap, pSnap != nullptr ? pSnap->load() : 0.5f);
     snap(smoothLoopFade, pLoopFade != nullptr ? pLoopFade->load() : 1.0f);
+    snap(smoothDrift, pPitchDrift != nullptr ? pPitchDrift->load() : 0.2f);
 
     visualizerState.scopeBuffer.assign(512, 0.0f);
     visualizerState.scopeWriteIdx = 0;
@@ -160,7 +168,7 @@ void GranularEngine::updateEnvelopeFollower(const juce::AudioBuffer<float>& buff
     prevEnv = envFollower;
 }
 
-void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, int algo, int currentWriteIdx, const GrainParams& gp) {
+void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, int algo, int currentWriteIdx, const GrainParams& gp, bool freezeActive) {
     bool globalRev = gp.globalRev;
     bool globalQuant = gp.globalQuant;
     float repeats = gp.repeats;
@@ -171,29 +179,60 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
     int globalWin = gp.globalWin;
 
     float samplesPerStep = (timeMs * (float)fs / 1000.0f) * 0.25f;
-    if (samplesPerStep < 100.0f) samplesPerStep = 100.0f;
-    grainClock += 1.0f; bool isStep = false; 
+    if (samplesPerStep < 256.0f) samplesPerStep = 256.0f;
+    grainClock += 1.0f; bool isStep = false;
     if (grainClock >= samplesPerStep) { grainClock -= samplesPerStep; stepCount = (stepCount + 1) % 16; isStep = true; }
-    
-    bool trigger = false; int mode = (int)(shape * 3.99f); 
-    if (algo == 7) { 
-        float prob = 0.001f + (activity * 0.15f); 
-        if (transientDetected) prob += (activity * 0.3f); 
-        trigger = (dist(rng) < prob); 
-        if (trigger && interruptTimer <= 0) interruptTimer = (int)(repeats * 1.5f * fs + 0.1f * fs);
-    }
-    else if (globalQuant) trigger = isStep && (dist(rng) < activity + 0.15f);
-    else { 
-        float prob = 0.005f + (activity * 0.1f); 
-        trigger = (dist(rng) < prob); 
+    if (strumCooldown > 0) strumCooldown--;
+
+    // Avoid filling the grain pool with silence when no audio is present.
+    const bool hasSignal = freezeActive || (envFollower > 0.001f && recordedSamples > 128);
+    if (!hasSignal) return;
+
+    bool trigger = false;
+    int mode = (int)(shape * 3.99f);
+    int spawnCount = 1;
+
+    if (algo == 3 || algo == 4) {
+        // Granules: Haze (3) & Tunnel (4) spawn lush overlapping clouds at a controlled rate
+        const float cloudLen = juce::jlimit(2048.0f, (float)fs * 1.5f,
+            (timeMs * (float)fs / 1000.0f) * (algo == 4 ? 1.8f : 1.2f) * (0.6f + repeats * 1.4f));
+        const float targetOverlap = (algo == 3) ? (4.0f + activity * 18.0f) : (3.0f + activity * 10.0f);
+        const float spawnInterval = juce::jmax(320.0f, cloudLen / targetOverlap);
+        granuleSpawnTimer += 1.0f;
+        if (granuleSpawnTimer >= spawnInterval) {
+            granuleSpawnTimer -= spawnInterval;
+            trigger = true;
+        }
+    } else if (algo == 5) {
+        // Strum (5): Cascading rhythmic bursts on transients or step accents
+        if ((transientDetected && strumCooldown == 0) || (isStep && dist(rng) < (0.15f + activity * 0.65f))) {
+            trigger = true;
+            strumCooldown = (int)(fs * 0.06);
+            spawnCount = 2 + (int)(activity * 3.0f);
+        }
+    } else if (algo == 7) {
+        // Interrupt (7): Transient or step-gated stutter bursts
+        if ((transientDetected && dist(rng) < (0.25f + activity * 0.7f)) || (isStep && dist(rng) < activity * 0.35f)) {
+            trigger = true;
+            if (interruptTimer <= 0)
+                interruptTimer = (int)(repeats * 0.6f * fs + 0.05f * fs);
+        }
+    } else {
+        // Micro Loop (Mosaic 0, Seq 1, Glide 2), Glitch (Blocks 6, Arp 8), Multidelay (Pattern 9, Warp 10)
+        // Trigger cleanly on musical steps (with optional sub-step density on high Activity for Mosaic)
+        if (isStep) {
+            const float stepProb = globalQuant ? (0.35f + activity * 0.65f) : (0.5f + activity * 0.5f);
+            trigger = (dist(rng) < stepProb);
+            if (algo == 0) spawnCount = 1 + (int)(activity * 2.5f); // Mosaic: 1-3 harmonic micro-loops per step
+            else if (algo == 9) spawnCount = 1 + (int)(activity * 2.0f); // Pattern: multi-tap echoes
+        } else if (algo == 0 && activity > 0.65f && std::abs(grainClock - samplesPerStep * 0.5f) < 1.0f) {
+            trigger = (dist(rng) < (activity - 0.5f));
+            spawnCount = 1;
+        }
     }
 
-    if (!trigger && algo != 7) return; 
-    
-    bool spawnInterruptGrain = (algo == 7 && interruptTimer > 0 && dist(rng) < 0.01f);
-    if (!trigger && !spawnInterruptGrain) return;
+    if (!trigger) return;
 
-    int spawnCount = (algo == 0 || algo == 3) ? (int)(1 + activity * 12.0f) : 1;
     for (int s = 0; s < spawnCount; ++s) {
         const int grainIndex = helpers.acquireFreeGrain();
         if (grainIndex < 0)
@@ -410,6 +449,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     const int numSamples = buffer.getNumSamples(); 
     const int numChannels = buffer.getNumChannels();
     
+    wetBuffer.setSize(preparedChannels, numSamples, false, false, true);
     wetBuffer.clear();
 
     updateEnvelopeFollower(buffer);
@@ -440,8 +480,16 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     const float modRateVal_raw = pModRate->load();
     const float modDepthVal_raw = pModDepth->load();
     const float stereoWidthVal_raw = pStereoWidth != nullptr ? pStereoWidth->load() : 1.0f;
+    const float pitchDriftVal_raw = pPitchDrift != nullptr ? pPitchDrift->load() : 0.2f;
+    const bool tempoMode = pTempoMode != nullptr && pTempoMode->load() > 0.5f;
+    const float bpmVal = pBpm != nullptr ? juce::jlimit(30.0f, 300.0f, pBpm->load()) : 120.0f;
+    const int subdivIdx = pSubdiv != nullptr ? juce::jlimit(0, 4, (int)pSubdiv->load()) : 2;
+    const int reverbMode = pReverbMode != nullptr ? juce::jlimit(0, 3, (int)pReverbMode->load()) : 2;
     const int algo = (int)pAlgo->load();
     const bool freeze = pFreeze->load() > 0.5f;
+
+    static constexpr float kSubdivMult[5] = { 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };
+    const float syncedTimeMs = juce::jlimit(40.0f, 2000.0f, (60000.0f / bpmVal) * kSubdivMult[subdivIdx]);
 
     smoothActivity.setTargetValue(activityVal);
     smoothTime.setTargetValue(timeVal);
@@ -460,6 +508,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     smoothModRate.setTargetValue(modRateVal_raw);
     smoothModDepth.setTargetValue(modDepthVal_raw);
     smoothStereoWidth.setTargetValue(stereoWidthVal_raw);
+    smoothDrift.setTargetValue(pitchDriftVal_raw);
 
     const GrainParams gp{
         pLooperRev->load() > 0.5f,
@@ -479,11 +528,13 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
 
     for (int i = 0; i < numSamples; ++i) {
         const float activityValS = smoothActivity.getNextValue();
-        const float timeMsS = 50.0f + (smoothTime.getNextValue() * 1950.0f);
+        const float manualTimeMs = 50.0f + (smoothTime.getNextValue() * 1950.0f);
+        const float timeMsS = tempoMode ? syncedTimeMs : manualTimeMs;
+        if (tempoMode) smoothTime.getNextValue(); // keep smoother advancing cleanly
         const float shapeValS = smoothShape.getNextValue();
         const float repeatsS = smoothRepeats.getNextValue();
         const float mixS = smoothMix.getNextValue();
-        const float gainS = smoothGain.getNextValue();
+        (void)smoothGain.getNextValue();
         const float masterWetS = smoothMasterWetVol.getNextValue();
         const float sprayS = smoothSpray.getNextValue();
         const float spreadS = smoothSpread.getNextValue();
@@ -506,7 +557,7 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         float depthSamples = (modDepthVal * 50.0f / 1000.0f) * fs;
         float currentMdlDelay = std::abs((depthSamples + 10.0f) + (compoundLfo * depthSamples));
  
-        scheduleGrains(activityValS, timeMsS, shapeValS, algo, writeIdx, gpS);
+        scheduleGrains(activityValS, timeMsS, shapeValS, algo, writeIdx, gpS, freeze);
         
         if (algo == 7) { 
             if (interruptTimer > 0) { interruptGate = juce::jmax(0.0f, interruptGate - 0.01f); interruptTimer--; } 
@@ -663,15 +714,9 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
             }
 
             const float dryTerm = killDry ? 0.0f : (dryInput * (1.0f - mixS));
-            float finalSample = (dryTerm + (wet * masterWetS) * mixS + loopSample) * gainS;
-            buffer.setSample(ch, i, finalSample);
+            wetBuffer.setSample(ch, i, wet * masterWetS * mixS);
+            buffer.setSample(ch, i, dryTerm + loopSample);
 
-            // Feed scope buffer with channel 0 output for real-time grain visualizer / scope
-            if (ch == 0 && !visualizerState.scopeBuffer.empty()) {
-                visualizerState.scopeBuffer[visualizerState.scopeWriteIdx] = finalSample;
-                visualizerState.scopeWriteIdx = (visualizerState.scopeWriteIdx + 1) % (int)visualizerState.scopeBuffer.size();
-            }
-            
             if (!freeze) {
                 float fb = wet * repeatsS * 0.98f; 
                 if (!std::isfinite(fb)) fb = 0.0f;
@@ -698,9 +743,8 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     float alphaCount = activeGrainsThisBlock > currentActiveGrainCount ? 0.1f : 0.005f; 
     currentActiveGrainCount = alphaCount * (float)activeGrainsThisBlock + (1.0f - alphaCount) * currentActiveGrainCount;
     
-    juce::dsp::AudioBlock<float> outputBlock(buffer);
+    // Apply FILTER and SPACE Reverb ONLY to the WET signal (matching Microcosm)
     const float resVal = pResonance->load();
-    // Smoothed block tail values (loop consumed numSamples ramp steps).
     const float filterS = smoothFilter.getCurrentValue();
     const float spaceS = smoothSpace.getCurrentValue();
 
@@ -709,17 +753,38 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     filter.setCutoffFrequencyHz(cutoffFreq);
     filter.setResonance(resVal * 0.9f);
 
+    static constexpr float kRevRoomScale[4] = { 0.45f, 0.68f, 0.85f, 0.98f };
+    static constexpr float kRevDamp[4]      = { 0.65f, 0.50f, 0.38f, 0.25f };
     auto& reverb = fxChain.get<1>();
     juce::dsp::Reverb::Parameters reverbParams;
-    reverbParams.roomSize = spaceS * 0.95f;
-    reverbParams.damping = 0.5f;
-    reverbParams.wetLevel = spaceS * 0.5f;
-    reverbParams.dryLevel = 1.0f - (spaceS * 0.3f);
+    reverbParams.roomSize = juce::jlimit(0.0f, 1.0f, spaceS * kRevRoomScale[reverbMode]);
+    reverbParams.damping = kRevDamp[reverbMode];
+    reverbParams.wetLevel = spaceS * 0.65f;
+    reverbParams.dryLevel = 1.0f - (spaceS * 0.25f);
     reverbParams.width = 1.0f;
     reverb.setParameters(reverbParams);
-    
-    fxChain.process(juce::dsp::ProcessContextReplacing<float>(outputBlock));
+
+    juce::dsp::AudioBlock<float> wetBlock(wetBuffer);
+    auto wetSubBlock = wetBlock.getSubBlock(0, (size_t)numSamples);
+    fxChain.process(juce::dsp::ProcessContextReplacing<float>(wetSubBlock));
+
+    // Combine dry/looper with filtered+reverb wet, apply output gain, and feed scope
+    const int activeChannelsOut = std::min(numChannels, preparedChannels);
+    const float blockGain = smoothGain.getCurrentValue();
+    for (int ch = 0; ch < activeChannelsOut; ++ch) {
+        buffer.addFrom(ch, 0, wetBuffer, ch, 0, numSamples);
+        buffer.applyGain(ch, 0, numSamples, blockGain);
+    }
+
+    juce::dsp::AudioBlock<float> outputBlock(buffer);
     limiter.process(juce::dsp::ProcessContextReplacing<float>(outputBlock));
+
+    if (!visualizerState.scopeBuffer.empty() && activeChannelsOut > 0) {
+        for (int i = 0; i < numSamples; ++i) {
+            visualizerState.scopeBuffer[visualizerState.scopeWriteIdx] = buffer.getSample(0, i);
+            visualizerState.scopeWriteIdx = (visualizerState.scopeWriteIdx + 1) % (int)visualizerState.scopeBuffer.size();
+        }
+    }
 
     float peak = 0.0f;
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
