@@ -116,7 +116,7 @@ void CustomLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
     juce::String text;
     if (slider.getName() == "Filter") text = "LPF";
     else text = slider.getComponentID().isEmpty() ? juce::String (juce::roundToInt (sliderPos * 100)) : slider.getComponentID();
-    const juce::Rectangle<float> valRect (centreX - capR, centreY + capR * 0.14f, capR * 2.0f, capR * 0.72f);
+    const juce::Rectangle<float> valRect (centreX - capR * 1.15f, centreY + capR * 0.16f, capR * 2.3f, capR * 0.68f);
     g.drawFittedText (text, valRect.toNearestInt(), juce::Justification::centred, 1);
 }
 
@@ -670,14 +670,14 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     const auto alive = aliveFlag_;
     CosmicRaysAudioProcessorEditor* rawThis = this;
     juce::Thread::launch([alive, rawThis, ver = currentVersion]() {
-        juce::URL url("https://api.github.com/repos/KhanTheDaleK1/cosmic-rays/releases/latest");
+        juce::URL url("https://beechem.dev/very-good/updates/cosmic-rays.json");
         auto jsonString = url.readEntireTextStream();
         if (!alive->load(std::memory_order_acquire))
             return;
         auto json = juce::JSON::parse (jsonString);
         
         if (json.isObject()) {
-            auto latestTag = json["tag_name"].toString();
+            auto latestTag = json["version"].toString();
             auto cleanTag = latestTag.startsWith("v") ? latestTag.substring(1) : latestTag;
             
             auto parseVersion = [](const juce::String& v) -> int64_t {
@@ -1448,8 +1448,8 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
     g.drawText("BEAT", tapButton.getX(), tapButton.getY() - 11, tapButton.getWidth(), 10, juce::Justification::centred);
 
     auto recBounds = looperRecButton.getBounds();
-    g.drawText("OUT", recBounds.getX(), recBounds.getBottom() + 2, recBounds.getWidth(), 10, juce::Justification::centred);
-    g.drawText("IN", recBounds.getX(), recBounds.getY() - 12, recBounds.getWidth(), 10, juce::Justification::centred);
+    g.drawText("OUT", recBounds.getX(), recBounds.getBottom() + 3, recBounds.getWidth(), 10, juce::Justification::centred);
+    g.drawText("IN", recBounds.getX(), recBounds.getY() - 14, recBounds.getWidth(), 10, juce::Justification::centred);
 
     if (isFineMode) {
         g.setColour(C::appleBlue); g.setFont(juce::FontOptions ("Courier", 13.0f, juce::Font::bold));

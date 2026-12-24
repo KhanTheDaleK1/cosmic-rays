@@ -602,12 +602,10 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         
         activeGrainsThisBlock = std::max(activeGrainsThisBlock, activeGrainsThisSample);
 
-        float densityFactor = std::sqrt(juce::jmax(1.0f, currentActiveGrainCount));
-        float normL = winSumL > 0.001f ? (1.0f / (winSumL * 0.5f + densityFactor * 0.5f)) : 1.0f;
-        float normR = winSumR > 0.001f ? (1.0f / (winSumR * 0.5f + densityFactor * 0.5f)) : 1.0f;
-
-        float densityProtection = 1.0f / (1.0f + (currentActiveGrainCount * 0.001f));
-        normL *= densityProtection; normR *= densityProtection;
+        const float denomL = juce::jmax(1.0f, std::sqrt(juce::jmax(1.0f, winSumL)) * 1.15f);
+        const float denomR = juce::jmax(1.0f, std::sqrt(juce::jmax(1.0f, winSumR)) * 1.15f);
+        float normL = 1.65f / denomL;
+        float normR = 1.65f / denomR;
 
         int activeChannels = std::min(numChannels, preparedChannels);
         
