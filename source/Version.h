@@ -3,7 +3,7 @@
 #pragma once
 
 #ifndef PROJECT_VERSION_STRING
-#define PROJECT_VERSION_STRING "23.12.2026-2021"
+#define PROJECT_VERSION_STRING "23.12.2026-2027"
 #endif
 
 // Official JUCE Plugin Metadata
@@ -12,7 +12,7 @@
 #endif
 
 #ifndef JucePlugin_VersionString
-#define JucePlugin_VersionString "23.12.2026-2021"
+#define JucePlugin_VersionString "23.12.2026-2027"
 #endif
 
 #ifndef JucePlugin_Manufacturer

@@ -248,24 +248,22 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         g.reverse = (dist(rng) < revProb) ? !globalRev : globalRev;
         g.filterCutoff = 1.0f; g.bitCrush = 1.0f; g.isSustainer = false;
 
-        float lenBase = timeMs * ((float)fs / 1000.0f) * (1.0f + activity * 1.5f);
-        float random_spread = (dist(rng) * 2.0f - 1.0f) * activity * 1000.0f;
-        float offset = dist(rng) * (float)fs * (0.1f + activity * 1.0f) + random_spread;
-
-        offset += (dist(rng) * 2.0f - 1.0f) * spray * (float)fs * 0.5f;
+        float lenBase = timeMs * ((float)fs / 1000.0f) * (0.45f + activity * 0.45f);
+        // Anchor offset near recent audio so notes blossom immediately instead of jumping 1s into stale buffer
+        float offset = (0.015f + dist(rng) * (0.04f + spray * 0.25f)) * (float)fs;
         g.pan = juce::jlimit(0.0f, 1.0f, 0.5f + (dist(rng) - 0.5f) * (spread + activity * 0.2f));
 
         if (algo == 0) {
-            // Mosaic: Overlapping loops at different speeds
-            if (mode == 0)      g.velocity = (dist(rng) < 0.5f) ? 1.0f : 2.0f; 
-            else if (mode == 1) g.velocity = (dist(rng) < 0.5f) ? 1.0f : 0.5f; 
-            else if (mode == 2) g.velocity = 2.0f;                             
-            else { 
-                float ss[] = { 0.5f, 1.0f, 2.0f }; 
-                g.velocity = ss[juce::jmin(2, (int)(dist(rng) * 3.0f))];                     
+            // Mosaic: Crisp interlocking octave/fifth micro-loops
+            if (mode == 0)      g.velocity = (s % 2 == 0) ? 1.0f : 2.0f;
+            else if (mode == 1) g.velocity = (s % 2 == 0) ? 1.0f : 0.5f;
+            else if (mode == 2) g.velocity = (dist(rng) < 0.65f) ? 2.0f : 1.5f;
+            else {
+                float ss[] = { 0.5f, 1.0f, 1.5f, 2.0f };
+                g.velocity = ss[juce::jmin(3, (int)(dist(rng) * 4.0f))];
             }
-            g.targetVelocity = g.velocity; 
-            g.length = lenBase * (0.8f + repeats * 4.0f);
+            g.targetVelocity = g.velocity;
+            g.length = juce::jlimit(2048.0f, (float)fs * 0.65f, lenBase * (0.5f + repeats * 0.8f));
         }
         else if (algo == 1) {
             // Seq: Rearranged rhythmic sequences
@@ -422,15 +420,22 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             g.startSpeed *= std::pow(2.0f, jOff / 12.0f);
         }
 
-        // Global Pitch Drift (exponential)
+        // Global Pitch Drift (subtle analog cents drift, max +-15 cents)
         float driftVal = smoothDrift.getNextValue();
         if (driftVal > 0.01f) {
-            float driftSemi = (dist(rng) * 2.0f - 1.0f) * driftVal * 2.0f;
-            if (globalQuant) driftSemi = std::round(driftSemi); // Snap to semitones if Quantize is on
+            float driftSemi = (dist(rng) * 2.0f - 1.0f) * driftVal * 0.15f;
+            if (globalQuant) driftSemi = std::round(driftSemi);
             g.startSpeed *= std::pow(2.0f, driftSemi / 12.0f);
         }
 
         offset += 0.0075f * (float)fs;
+
+        // Prevent forward fast grains (e.g. 2.0x octave up) from overtaking writeIdx into stale audio
+        const float maxSpeed = std::max(g.velocity, g.targetVelocity) * g.startSpeed;
+        if (!g.reverse && maxSpeed > 1.0f) {
+            const float neededLead = (maxSpeed - 1.0f) * g.length + 128.0f;
+            offset = std::max(offset, neededLead);
+        }
 
         const float availableHistory = (float)std::max(1, recordedSamples - 4);
         offset = juce::jlimit(1.0f, availableHistory, offset);
@@ -439,7 +444,9 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         if (g.currentPos < 0.0f) g.currentPos += (float)maxDelaySamples;
         else if (g.currentPos >= (float)maxDelaySamples) g.currentPos -= (float)maxDelaySamples;
         g.startPos = g.currentPos;
-        g.windowType = (globalWin > 0) ? globalWin - 1 : mode;
+        if (globalWin > 0) g.windowType = globalWin - 1;
+        else if (algo == 0 || algo == 3 || algo == 4) g.windowType = 5; // Lush click-free Hann for Mosaic/Haze/Tunnel
+        else g.windowType = mode;
         for (auto& f : grainFilters[grainIndex]) { f.x1 = 0; f.y1 = 0; };
     }
 }
@@ -554,8 +561,9 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
         if (mdlPhase2 >= juce::MathConstants<float>::twoPi) mdlPhase2 -= juce::MathConstants<float>::twoPi;
         
         float compoundLfo = (std::sin(mdlPhase) + 0.4f * std::sin(mdlPhase * 2.0f + 0.5f)) * (0.7f + 0.3f * std::sin(mdlPhase2));
-        float depthSamples = (modDepthVal * 50.0f / 1000.0f) * fs;
-        float currentMdlDelay = std::abs((depthSamples + 10.0f) + (compoundLfo * depthSamples));
+        // Subtle lush chorus/tape vibrato (max +-2.5ms instead of +-50ms detuning)
+        float depthSamples = (modDepthVal * 2.5f / 1000.0f) * fs;
+        float currentMdlDelay = std::abs((depthSamples + 4.0f) + (compoundLfo * depthSamples));
  
         scheduleGrains(activityValS, timeMsS, shapeValS, algo, writeIdx, gpS, freeze);
         
@@ -600,8 +608,12 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
                 switch (g.windowType) {
                     case 0: window = std::sin(juce::MathConstants<float>::pi * phase); break; // Sine
                     case 1: window = 1.0f - std::abs(2.0f * phase - 1.0f); break; // Tri
-                    case 2: window = 1.0f - phase; break; // Saw
-                    case 3: window = (phase < 0.85f) ? 1.0f : 0.0f; break; // Square
+                    case 2: window = (phase < 0.04f) ? (phase / 0.04f) : (1.0f - phase) / 0.96f; break; // Soft-attack Saw
+                    case 3: // Smooth trapezoid gate (click-free)
+                        if (phase < 0.06f) window = phase / 0.06f;
+                        else if (phase > 0.85f) window = juce::jmax(0.0f, (1.0f - phase) / 0.15f);
+                        else window = 1.0f;
+                        break;
                     case 6: window = 0.54f - 0.46f * std::cos(juce::MathConstants<float>::twoPi * phase); break; // Hamming
                     case 7: { const float x = (phase - 0.5f) / 0.2f; window = std::exp(-0.5f * x * x); break; } // Gaussian
                     case 8: window = 1.0f; break; // Rect
@@ -763,6 +775,26 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
     reverbParams.dryLevel = 1.0f - (spaceS * 0.25f);
     reverbParams.width = 1.0f;
     reverb.setParameters(reverbParams);
+
+    // Pre-reverb stereo diffusion smear (uses the 4 diffusers for lush Microcosm-style space)
+    if (spaceS > 0.02f && !diffusers.empty()) {
+        const int activeChDiff = std::min(numChannels, preparedChannels);
+        const float diffMix = juce::jlimit(0.0f, 0.55f, spaceS * 0.55f);
+        for (int ch = 0; ch < activeChDiff; ++ch) {
+            float* w = wetBuffer.getWritePointer(ch);
+            for (int i = 0; i < numSamples; ++i) {
+                float x = w[i];
+                float acc = 0.0f;
+                for (int d = 0; d < (int)diffusers.size(); ++d) {
+                    const float dMs = 12.0f + (float)d * 17.0f + (ch == 1 ? 5.5f : 0.0f);
+                    diffusers[d]->setDelay(dMs * 0.001f * (float)fs);
+                    diffusers[d]->pushSample(ch, x);
+                    acc += diffusers[d]->popSample(ch) * 0.25f;
+                }
+                w[i] = x * (1.0f - diffMix) + acc * diffMix;
+            }
+        }
+    }
 
     juce::dsp::AudioBlock<float> wetBlock(wetBuffer);
     auto wetSubBlock = wetBlock.getSubBlock(0, (size_t)numSamples);
