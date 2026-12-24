@@ -1091,9 +1091,13 @@ void DensityMeter::paint(juce::Graphics& g) {
     g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
     g.drawText("GRAIN DENSITY %", inner.withTrimmedBottom(22.0f).removeFromBottom(14.0f), juce::Justification::centred);
 
-    // 4. Needle
-    const float activeCount = audioProcessor.getGranularEngine().getActiveGrainCount();
-    const float norm = juce::jlimit(0.0f, 1.0f, activeCount / 256.0f);
+    // 4. Needle — calibrated so typical 50% activity sits mid-scale (35-65%) and only high density + signal pushes into red
+    const auto& eng = audioProcessor.getGranularEngine();
+    const float poolRatio = juce::jlimit(0.0f, 1.0f, eng.getActiveGrainCount() / 256.0f);
+    const float activity = juce::jlimit(0.0f, 1.0f, eng.getSmoothedActivity());
+    const float signal = juce::jlimit(0.0f, 1.0f, eng.getOutputFollower() * 1.4f);
+    const float density = poolRatio * (0.30f + 0.45f * activity + 0.25f * signal);
+    const float norm = juce::jlimit(0.0f, 0.98f, std::pow(density, 1.15f));
     const float needleAngle = startAng + norm * (endAng - startAng);
     const auto needleTip = pivot.getPointOnCircumference(outerRad * 0.96f, needleAngle);
 
