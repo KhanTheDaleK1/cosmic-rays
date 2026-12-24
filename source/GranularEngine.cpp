@@ -227,6 +227,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             const float stepProb = globalQuant ? (0.35f + activity * 0.65f) : (0.5f + activity * 0.5f);
             trigger = (dist(rng) < stepProb);
             if (algo == 0) spawnCount = 1 + (int)(activity * 2.5f); // Mosaic: 1-3 harmonic micro-loops per step
+            else if (algo == 2) spawnCount = (activity > 0.45f) ? 2 : 1; // Glide: overlapping dual pitch glides
             else if (algo == 9) spawnCount = 1 + (int)(activity * 2.0f); // Pattern: multi-tap echoes
         } else if (algo == 0 && activity > 0.65f && std::abs(grainClock - samplesPerStep * 0.5f) < 1.0f) {
             trigger = (dist(rng) < (activity - 0.5f));
@@ -289,18 +290,34 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             g.targetVelocity = g.velocity;
         }
         else if (algo == 2) {
-            // Glide: Ballistic Pitch Trajectory 
+            // Glide: Smooth Pitch Trajectory (reaches target at 75% of grain so target pitch rings cleanly)
             g.length = juce::jlimit(2048.0f, (float)fs * 0.7f, lenBase * (0.7f + repeats * 0.9f));
-            g.velocity = 1.0f;
-            if (mode == 0)      g.targetVelocity = 0.5f; 
-            else if (mode == 1) g.targetVelocity = 2.0f; 
-            else if (mode == 2) g.targetVelocity = (dist(rng) < 0.5f) ? 1.25f : 0.8f; 
-            else {
+            if (mode == 0) {
+                // Mode A: Lush downward octave glide (1.0 -> 0.5)
+                g.velocity = 1.0f;
+                g.targetVelocity = 0.5f;
+            } else if (mode == 1) {
+                // Mode B: Shimmering upward octave glide (1.0 -> 2.0)
+                g.velocity = 1.0f;
+                g.targetVelocity = 2.0f;
+            } else if (mode == 2) {
+                // Mode C: Stereo interlocking fifth/octave glides (up & down)
+                const bool up = ((stepCount + s) % 2 == 0);
+                g.pan = juce::jlimit(0.15f, 0.85f, 0.5f + (up ? -1.0f : 1.0f) * (0.15f + spread * 0.3f));
+                if (up) {
+                    g.velocity = 1.0f;
+                    g.targetVelocity = (stepCount % 4 == 0) ? 2.0f : 1.5f;
+                } else {
+                    g.velocity = 1.5f;
+                    g.targetVelocity = 1.0f;
+                }
+            } else {
+                // Mode D: Stepped harmonic intervals
                 float intervals[] = { 1.0f, 1.25f, 1.5f, 2.0f, 1.0f, 0.75f, 0.5f };
                 g.velocity = intervals[stepCount % 7];
                 g.targetVelocity = g.velocity;
             }
-            g.acceleration = (g.targetVelocity - g.velocity) / g.length;
+            g.acceleration = (g.targetVelocity - g.velocity) / (g.length * 0.75f);
         }
         else if (algo == 3) {
             // Haze: Atmospheric clouds
@@ -450,7 +467,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         else if (g.currentPos >= (float)maxDelaySamples) g.currentPos -= (float)maxDelaySamples;
         g.startPos = g.currentPos;
         if (globalWin > 0) g.windowType = globalWin - 1;
-        else if (algo == 0 || algo == 3 || algo == 4 || algo == 9 || algo == 10) g.windowType = 5; // Click-free Hann
+        else if (algo == 0 || algo == 2 || algo == 3 || algo == 4 || algo == 9 || algo == 10) g.windowType = 5; // Click-free Hann
         else if (algo == 5) g.windowType = 2; // Soft-attack plucked envelope for Strum
         else if (algo == 6) g.windowType = 3; // Smooth trapezoid gate for Blocks
         else g.windowType = mode;
@@ -653,7 +670,8 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
 
                 activeGrainsThisSample++;
                 
-                g.velocity += g.acceleration;
+                if (g.acceleration > 0.0f)      g.velocity = std::min(g.velocity + g.acceleration, g.targetVelocity);
+                else if (g.acceleration < 0.0f) g.velocity = std::max(g.velocity + g.acceleration, g.targetVelocity);
                 const float jitterRatio = (g.startSpeed > 0.0f && std::isfinite(g.startSpeed)) ? g.startSpeed : 1.0f;
                 const float effSpeed = g.velocity * jitterRatio;
                 g.currentSpeed = effSpeed;
