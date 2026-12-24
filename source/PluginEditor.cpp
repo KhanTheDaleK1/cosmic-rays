@@ -242,7 +242,7 @@ void CustomLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton&
 }
 
 void CustomLookAndFeel::drawGroupComponentOutline (juce::Graphics& g, int width, int height, const juce::String& text,
-                                                   const juce::Justification& position, juce::GroupComponent& group)
+                                                   const juce::Justification& /*position*/, juce::GroupComponent& group)
 {
     auto lgWidth  = static_cast<float> (width);
     auto lgHeight = static_cast<float> (height);
@@ -250,26 +250,23 @@ void CustomLookAndFeel::drawGroupComponentOutline (juce::Graphics& g, int width,
     auto outlineCol = group.findColour (juce::GroupComponent::outlineColourId);
     auto textCol    = group.findColour (juce::GroupComponent::textColourId);
 
-    g.setColour (outlineCol);
-
     auto font = juce::Font (juce::FontOptions (11.0f, juce::Font::bold));
     g.setFont (font);
 
-    auto textWidth = font.getStringWidthFloat (text) + 14.0f;
+    auto textWidth = font.getStringWidthFloat (text) + 16.0f;
     auto textHeight = 14.0f;
     auto indent = 3.0f;
+    auto topOffset = 10.0f; // Increased offset
 
     juce::Path p;
-    auto headerRect = juce::Rectangle<float> ((lgWidth - textWidth) * 0.5f, 0.0f, textWidth, textHeight);
-    
-    // Draw rounded box outline below header
-    float cornerSize = 6.0f;
-    p.addRoundedRectangle (indent, textHeight * 0.5f, lgWidth - indent * 2.0f, lgHeight - textHeight * 0.5f - indent, cornerSize);
+    // Draw rounded box outline cleanly below the header text area
+    p.addRoundedRectangle (indent, topOffset + textHeight * 0.5f, lgWidth - indent * 2.0f, lgHeight - topOffset - textHeight * 0.5f - indent, 6.0f);
 
     g.setColour (outlineCol);
     g.strokePath (p, juce::PathStrokeType (1.2f));
 
     // Clear background behind header text so border line doesn't cut through text
+    auto headerRect = juce::Rectangle<float> ((lgWidth - textWidth) * 0.5f, topOffset - 2.0f, textWidth, textHeight);
     g.setColour (juce::Colour (0xff12161c)); // Match editor background
     g.fillRect (headerRect);
 
