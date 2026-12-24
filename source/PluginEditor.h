@@ -140,7 +140,7 @@ private:
     juce::ComboBox algoBox, looperModeBox, windowTypeBox, presetBox, categoryBox;
     juce::GroupComponent looperBox, timeBox, shapeBox;
     juce::TextButton helpButton, shiftButton, tapButton, looperRecButton, looperOdubButton, freezeButton; 
-    juce::TextButton undoButton, redoButton, feedbackButton, updateButton, panicButton;
+    juce::TextButton undoButton, redoButton, feedbackButton, testRiffButton, updateButton, panicButton;
     juce::TextButton quantizeButton, reverseButton;
     juce::TextButton time1_4Button, time1_2Button, time1xButton, time2xButton, time4xButton, time8xButton;
     juce::TextButton shapeAButton, shapeBButton, shapeCButton, shapeDButton;

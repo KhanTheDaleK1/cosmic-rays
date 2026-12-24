@@ -654,6 +654,12 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
         juce::URL("https://github.com/KhanTheDaleK1/cosmic-rays/issues").launchInDefaultBrowser(); 
     };
 
+    addAndMakeVisible (testRiffButton); testRiffButton.setButtonText ("TEST");
+    testRiffButton.setClickingTogglesState(true);
+    testRiffButton.setLookAndFeel(&customLookAndFeel);
+    testRiffButton.setTooltip("Built-in Test Riff: generates a clean arpeggio so scopes and grains react without an interface");
+    testRiffButton.onClick = [this]() { audioProcessor.setTestRiffEnabled(testRiffButton.getToggleState()); };
+
     addAndMakeVisible (panicButton); panicButton.setButtonText ("PANIC");
     panicButton.setColour(juce::TextButton::buttonColourId, juce::Colours::red);
     panicButton.onClick = [this]() { audioProcessor.getGranularEngine().panic(); };
@@ -1461,7 +1467,9 @@ void CosmicRaysAudioProcessorEditor::resized() {
     header.removeFromRight(5);
     feedbackButton.setBounds(header.removeFromRight(40).removeFromTop(25).translated(0, 35));
     header.removeFromRight(5);
-    updateButton.setBounds(header.removeFromRight(75).removeFromTop(25).translated(0, 35));
+    testRiffButton.setBounds(header.removeFromRight(44).removeFromTop(25).translated(0, 35));
+    header.removeFromRight(5);
+    updateButton.setBounds(header.removeFromRight(70).removeFromTop(25).translated(0, 35));
     
     auto statsArea = header.removeFromRight(110).reduced(5, 10);
     cpuLabel.setBounds(statsArea.removeFromTop(20));

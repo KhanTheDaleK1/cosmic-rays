@@ -150,6 +150,29 @@ void CosmicRaysAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (auto i = std::max(totalNumInputChannels, 2); i < totalNumOutputChannels; ++i)
         buffer.clear (i, 0, buffer.getNumSamples());
 
+    if (testRiffEnabled_.load(std::memory_order_relaxed)) {
+        static constexpr float kNotesHz[4] = { 277.18f, 415.30f, 554.37f, 659.25f }; // C#m9 arpeggio
+        const double sr = std::max(8000.0, getSampleRate());
+        const double stepSamples = sr * 0.48;
+        const int nSmp = buffer.getNumSamples();
+        const int nCh = buffer.getNumChannels();
+        for (int s = 0; s < nSmp; ++s) {
+            testRiffNoteClock_ += 1.0;
+            if (testRiffNoteClock_ >= stepSamples) {
+                testRiffNoteClock_ = 0.0;
+                testRiffStep_ = (testRiffStep_ + 1) & 3;
+            }
+            const double tSec = testRiffNoteClock_ / sr;
+            const double env = (1.0 - std::exp(-tSec * 120.0)) * std::exp(-tSec * 4.5);
+            const float f = kNotesHz[testRiffStep_];
+            testRiffPhase_ += 2.0 * juce::MathConstants<double>::pi * f / sr;
+            if (testRiffPhase_ > 2.0 * juce::MathConstants<double>::pi) testRiffPhase_ -= 2.0 * juce::MathConstants<double>::pi;
+            const float sample = static_cast<float>((0.72 * std::sin(testRiffPhase_) + 0.22 * std::sin(testRiffPhase_ * 2.0)) * env * 0.28);
+            for (int ch = 0; ch < nCh; ++ch)
+                buffer.addSample(ch, s, sample);
+        }
+    }
+
     granularEngine.processBlock(buffer, apvts);
 }
 

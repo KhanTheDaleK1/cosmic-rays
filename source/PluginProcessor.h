@@ -58,15 +58,20 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     GranularEngine& getGranularEngine() { return granularEngine; }
+    void setTestRiffEnabled(bool on) noexcept { testRiffEnabled_.store(on, std::memory_order_relaxed); }
+    bool isTestRiffEnabled() const noexcept { return testRiffEnabled_.load(std::memory_order_relaxed); }
 
     juce::AudioProcessorValueTreeState apvts;
     juce::AudioVisualiserComponent visualiser;
     juce::UndoManager undoManager;
     juce::AudioProcessLoadMeasurer loadMeasurer;
-
-    double getCPUUsage() { return loadMeasurer.getLoadAsPercentage(); }
-
+    double getCPUUsage() const { return loadMeasurer.getLoadAsPercentage(); }
 private:
+    std::atomic<bool> testRiffEnabled_{false};
+    double testRiffPhase_ = 0.0;
+    double testRiffNoteClock_ = 0.0;
+    int testRiffStep_ = 0;
+
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     
     GranularEngine granularEngine;
