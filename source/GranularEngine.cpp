@@ -284,8 +284,8 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
                 g.velocity = (stepCount % 2 == 0) ? 1.5f : 1.0f; 
             }
             else {
-                float choices[] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
-                g.velocity = choices[juce::jmin(5, (int)(dist(rng) * 6.0f))];
+                float choices[] = { 0.5f, 1.0f, 1.5f, 2.0f };
+                g.velocity = choices[juce::jmin(3, (int)(dist(rng) * 4.0f))];
             }
             g.targetVelocity = g.velocity;
         }
@@ -375,34 +375,40 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         }
         else if (algo == 7) {
             // Interrupt: Sparse signal replacements
-            g.length = lenBase * 0.5f;
+            g.length = juce::jlimit(1024.0f, (float)fs * 0.45f, samplesPerStep * 0.75f);
             if (mode == 0)      { g.velocity = 1.0f; }
-            else if (mode == 1) { g.velocity = 1.0f; g.filterCutoff = 0.2f; } 
-            else if (mode == 2) { g.velocity = 1.0f; g.filterCutoff = 0.8f; g.brightness = 2.0f; } 
+            else if (mode == 1) { g.velocity = 1.0f; g.filterCutoff = 0.25f; } 
+            else if (mode == 2) { g.velocity = 1.0f; g.filterCutoff = 0.8f; g.brightness = 1.6f; } 
             else {
                 g.velocity = (dist(rng) < 0.5f) ? 0.5f : 2.0f; 
-                g.length *= 0.5f;
+                g.length *= 0.65f;
             }
             g.targetVelocity = g.velocity;
         }
         else if (algo == 8) {
-            // Arp: Sequenced runs
-            g.length = lenBase * 0.3f;
+            // Arp: Musical step-synced arpeggio runs (full step note length, equal-temperament intervals)
+            g.length = juce::jlimit(2400.0f, (float)fs * 0.55f, samplesPerStep * (0.85f + activity * 0.35f));
+            offset = (0.012f + spray * 0.08f * dist(rng)) * (float)fs;
+            g.pan = juce::jlimit(0.15f, 0.85f, 0.5f + ((stepCount % 2 == 0 ? -1.0f : 1.0f) * spread * 0.3f));
             if (mode == 0) {
-                float seq[] = { 1.0f, 1.25f, 1.5f, 2.0f, 1.5f, 1.25f };
-                g.velocity = seq[stepCount % 6];
+                // Mode A: Octaves + Fifths (universal for major & minor)
+                float seq[] = { 1.0f, 1.5f, 2.0f, 1.5f };
+                g.velocity = seq[stepCount % 4];
             }
             else if (mode == 1) {
-                float seq[] = { 1.0f, 1.25f, 1.5f, 1.875f }; 
+                // Mode B: Major triad + octave (1, M3, P5, 8va)
+                float seq[] = { 1.0f, 1.25992f, 1.49831f, 2.0f };
                 g.velocity = seq[stepCount % 4];
             }
             else if (mode == 2) {
-                float seq[] = { 1.0f, 1.2f, 1.5f, 1.8f }; 
+                // Mode C: Minor triad + octave (1, m3, P5, 8va)
+                float seq[] = { 1.0f, 1.18921f, 1.49831f, 2.0f };
                 g.velocity = seq[stepCount % 4];
             }
             else {
-                lastStep = juce::jlimit(0, 7, lastStep + (dist(rng) < 0.5f ? -1 : 1));
-                float scales[] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 4.0f };
+                // Mode D: Octave + fifth random walk (1 octave down to 1 octave up)
+                lastStep = juce::jlimit(0, 4, lastStep + (dist(rng) < 0.5f ? -1 : 1));
+                float scales[] = { 0.5f, 0.74915f, 1.0f, 1.49831f, 2.0f };
                 g.velocity = scales[lastStep];
             }
             g.targetVelocity = g.velocity;
@@ -423,14 +429,20 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             g.length = juce::jlimit(2048.0f, (float)fs * 0.65f, samplesPerStep * 0.9f);
             offset = samplesPerStep * (1.0f + 0.5f * (float)s);
             g.velocity = 1.0f;
-            if (mode == 1) g.targetVelocity = 0.94f; 
-            else if (mode == 2) g.targetVelocity = 1.06f; 
-            else {
-                float flutter = std::sin(grainClock * 0.2f) * 0.025f;
+            if (mode == 0) {
+                float flutter = std::sin(grainClock * 0.15f) * 0.012f;
                 g.velocity = 1.0f + flutter;
                 g.targetVelocity = g.velocity;
+            } else if (mode == 1) {
+                g.targetVelocity = 0.88f; // Tape slow-down sag
+            } else if (mode == 2) {
+                g.velocity = 0.92f;
+                g.targetVelocity = 1.06f; // Tape speed-up swell
+            } else {
+                g.velocity = (stepCount % 2 == 0) ? 0.96f : 1.04f;
+                g.targetVelocity = 1.0f;
             }
-            g.acceleration = (g.targetVelocity - g.velocity) / g.length;
+            g.acceleration = (g.targetVelocity - g.velocity) / (g.length * 0.8f);
         }
 
         g.length = std::max(100.0f, std::min(g.length, (float)maxDelaySamples - 100.0f));
@@ -467,7 +479,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         else if (g.currentPos >= (float)maxDelaySamples) g.currentPos -= (float)maxDelaySamples;
         g.startPos = g.currentPos;
         if (globalWin > 0) g.windowType = globalWin - 1;
-        else if (algo == 0 || algo == 2 || algo == 3 || algo == 4 || algo == 9 || algo == 10) g.windowType = 5; // Click-free Hann
+        else if (algo == 0 || algo == 2 || algo == 3 || algo == 4 || algo == 7 || algo == 8 || algo == 9 || algo == 10) g.windowType = 5; // Click-free Hann
         else if (algo == 5) g.windowType = 2; // Soft-attack plucked envelope for Strum
         else if (algo == 6) g.windowType = 3; // Smooth trapezoid gate for Blocks
         else g.windowType = mode;

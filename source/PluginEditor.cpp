@@ -549,11 +549,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     addAndMakeVisible(filterVis); addAndMakeVisible(pitchVis); addAndMakeVisible(densityMeter); addAndMakeVisible(waveformVis); addAndMakeVisible(phosphorJack_); addChildComponent(helpOverlay); addChildComponent(updateOverlay);
     addAndMakeVisible(presetBox);
     presetBox.setLookAndFeel(&customLookAndFeel);
-    addAndMakeVisible(categoryBox);
-    categoryBox.setLookAndFeel(&customLookAndFeel);
-    categoryBox.addItemList({"All", "Utility", "Ambient", "Rhythmic", "Experimental", "Creative"}, 1);
-    categoryBox.setSelectedId(1, juce::dontSendNotification);
-    categoryBox.onChange = [this]() { updatePresetList(); };
+    addChildComponent(categoryBox); // Hidden; categories are grouped directly inside presetBox
 
     updatePresetList();
 
@@ -1319,10 +1315,15 @@ static void drawTastefulCracks(juce::Graphics& g, juce::Rectangle<float> bounds)
 void CosmicRaysAudioProcessorEditor::updatePresetList()
 {
     presetBox.clear(juce::dontSendNotification);
-    auto category = categoryBox.getText();
-    auto presets = PresetManager::getFilteredFactoryPresets(category == "All" ? "" : category);
+    auto* menu = presetBox.getRootMenu();
+    auto presets = PresetManager::getFactoryPresets();
+    juce::String lastCategory;
     for (int i = 0; i < presets.size(); ++i) {
-        presetBox.addItem(presets[i].name, i + 1);
+        if (presets[i].category != lastCategory) {
+            lastCategory = presets[i].category;
+            menu->addSectionHeader(lastCategory.toUpperCase());
+        }
+        menu->addItem(i + 1, presets[i].name);
     }
     if (presets.size() > 0) presetBox.setSelectedId(1, juce::dontSendNotification);
 }
@@ -1449,8 +1450,11 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
     // High-contrast silver silkscreen labels on dark brushed steel
     g.setColour (juce::Colour (0xFFB8C2CE));
     g.setFont (juce::FontOptions ("Courier", 10.0f, juce::Font::bold));
-    g.drawText("SYNC", shiftButton.getX(), shiftButton.getY() - 11, shiftButton.getWidth(), 10, juce::Justification::centred);
-    g.drawText("BEAT", tapButton.getX(), tapButton.getY() - 11, tapButton.getWidth(), 10, juce::Justification::centred);
+    g.drawText("PRESET", presetBox.getX(), presetBox.getY() - 10, presetBox.getWidth(), 9, juce::Justification::centred);
+    g.drawText("ALGO",   algoBox.getX(),   algoBox.getY() - 10,   algoBox.getWidth(),   9, juce::Justification::centred);
+    g.drawText("ENV",    windowTypeBox.getX(), windowTypeBox.getY() - 10, windowTypeBox.getWidth(), 9, juce::Justification::centred);
+    g.drawText("SYNC", shiftButton.getX(), shiftButton.getY() - 10, shiftButton.getWidth(), 9, juce::Justification::centred);
+    g.drawText("BEAT", tapButton.getX(), tapButton.getY() - 10, tapButton.getWidth(), 9, juce::Justification::centred);
 
     auto recBounds = looperRecButton.getBounds();
     g.drawText("OUT", recBounds.getX(), recBounds.getBottom() + 3, recBounds.getWidth(), 10, juce::Justification::centred);
@@ -1483,23 +1487,24 @@ void CosmicRaysAudioProcessorEditor::resized() {
     phosphorJack_.setBounds(header.removeFromRight(86).withY(11).withHeight(54));
 
     // 2. Utility Row (Sequential subtraction from 'area' to prevent overlap)
-    auto utilityRow = area.removeFromTop(40);
+    area.removeFromTop(6); // Room for PRESET / ALGO / ENV / SYNC / BEAT silkscreen labels
+    auto utilityRow = area.removeFromTop(36);
     
-    undoButton.setBounds (utilityRow.removeFromLeft (46).reduced (2, 5));
-    redoButton.setBounds (utilityRow.removeFromLeft (46).reduced (2, 5));
-    categoryBox.setBounds (utilityRow.removeFromLeft (86).reduced (2, 5));
-    presetBox.setBounds   (utilityRow.removeFromLeft (140).reduced (2, 5));
-    algoBox.setBounds     (utilityRow.removeFromLeft (120).reduced (2, 5));
-    windowTypeBox.setBounds (utilityRow.removeFromLeft (82).reduced (2, 5));
-    freezeButton.setBounds (utilityRow.removeFromLeft (68).reduced (2, 5));
+    undoButton.setBounds (utilityRow.removeFromLeft (52).reduced (2, 4));
+    redoButton.setBounds (utilityRow.removeFromLeft (52).reduced (2, 4));
+    utilityRow.removeFromLeft(8);
+    presetBox.setBounds     (utilityRow.removeFromLeft (168).reduced (2, 4));
+    algoBox.setBounds       (utilityRow.removeFromLeft (134).reduced (2, 4));
+    windowTypeBox.setBounds (utilityRow.removeFromLeft (90).reduced (2, 4));
+    freezeButton.setBounds  (utilityRow.removeFromLeft (72).reduced (2, 4));
     
-    tapButton.setBounds (utilityRow.removeFromRight (52).reduced (2, 5));
-    shiftButton.setBounds (utilityRow.removeFromRight (56).reduced (2, 5));
+    tapButton.setBounds   (utilityRow.removeFromRight (56).reduced (2, 4));
+    shiftButton.setBounds (utilityRow.removeFromRight (60).reduced (2, 4));
 
     int colW = area.getWidth() / 4;
 
     // 3. Clear space between utility buttons and scopes
-    area.removeFromTop(20); 
+    area.removeFromTop(14); 
     auto mainArea = area; // Remaining space is exclusively for the channel strips
 
     auto setColComponent = [&](juce::Component& c, juce::Label& l, juce::Rectangle<int>& col, int height) {
