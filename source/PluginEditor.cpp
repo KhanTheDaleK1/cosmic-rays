@@ -241,6 +241,42 @@ void CustomLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton&
     g.drawText (button.getButtonText(), bounds, juce::Justification::centredLeft, true);
 }
 
+void CustomLookAndFeel::drawGroupComponentOutline (juce::Graphics& g, int width, int height, const juce::String& text,
+                                                   const juce::Justification& position, juce::GroupComponent& group)
+{
+    auto lgWidth  = static_cast<float> (width);
+    auto lgHeight = static_cast<float> (height);
+
+    auto outlineCol = group.findColour (juce::GroupComponent::outlineColourId);
+    auto textCol    = group.findColour (juce::GroupComponent::textColourId);
+
+    g.setColour (outlineCol);
+
+    auto font = juce::Font (juce::FontOptions (11.0f, juce::Font::bold));
+    g.setFont (font);
+
+    auto textWidth = font.getStringWidthFloat (text) + 14.0f;
+    auto textHeight = 14.0f;
+    auto indent = 3.0f;
+
+    juce::Path p;
+    auto headerRect = juce::Rectangle<float> ((lgWidth - textWidth) * 0.5f, 0.0f, textWidth, textHeight);
+    
+    // Draw rounded box outline below header
+    float cornerSize = 6.0f;
+    p.addRoundedRectangle (indent, textHeight * 0.5f, lgWidth - indent * 2.0f, lgHeight - textHeight * 0.5f - indent, cornerSize);
+
+    g.setColour (outlineCol);
+    g.strokePath (p, juce::PathStrokeType (1.2f));
+
+    // Clear background behind header text so border line doesn't cut through text
+    g.setColour (juce::Colour (0xff12161c)); // Match editor background
+    g.fillRect (headerRect);
+
+    g.setColour (textCol);
+    g.drawText (text, headerRect, juce::Justification::centred, true);
+}
+
 void CustomLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
 {
     if (dynamic_cast<juce::ComboBox*>(label.getParentComponent()) != nullptr)
@@ -283,19 +319,19 @@ CustomLookAndFeel::CustomLookAndFeel() {
     setColour (juce::Slider::rotarySliderFillColourId, Colors::appleBlue);
     setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff475569));
     setColour (juce::Label::textColourId, juce::Colour (0xffcbd5e1));
-    setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff181c22));
-    setColour (juce::ComboBox::textColourId, juce::Colour (0xffe2e8f0));
-    setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff475569));
-    setColour (juce::ComboBox::arrowColourId, juce::Colour (0xff94a3b8));
-    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff14181e));
-    setColour (juce::PopupMenu::textColourId, juce::Colour (0xffe2e8f0));
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff1c3a2a));
-    setColour (juce::PopupMenu::highlightedTextColourId, juce::Colour (0xfff8fafc));
+    setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff1f2937));
+    setColour (juce::ComboBox::textColourId, juce::Colour (0xffffffff));
+    setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff64748b));
+    setColour (juce::ComboBox::arrowColourId, juce::Colour (0xffcbd5e1));
+    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff182230));
+    setColour (juce::PopupMenu::textColourId, juce::Colour (0xffffffff));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff0284c7));
+    setColour (juce::PopupMenu::highlightedTextColourId, juce::Colour (0xffffffff));
 
-    setColour (juce::TextButton::buttonColourId, juce::Colour (0xff232930));
-    setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff1c2229));
-    setColour (juce::TextButton::textColourOffId, juce::Colour (0xffcbd5e1));
-    setColour (juce::TextButton::textColourOnId, juce::Colour (0xfff8fafc));
+    setColour (juce::TextButton::buttonColourId, juce::Colour (0xff1e293b));
+    setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff0f172a));
+    setColour (juce::TextButton::textColourOffId, juce::Colour (0xfff1f5f9));
+    setColour (juce::TextButton::textColourOnId, juce::Colour (0xffffffff));
 }
 
 HelpComponent::HelpComponent(const juce::String& version) {
@@ -318,7 +354,11 @@ HelpComponent::HelpComponent(const juce::String& version) {
         "- SPRAY: Randomizes grain sampling position.\n"
         "- SPREAD: Spatializes grains across field.\n"
         "- JITTER: Random pitch offsets.\n"
-        "- REV PROB: Reverse grain probability.\n"
+        "- REV PROB: Reverse grain probability.\n\n"
+        "=== SUPPORT & GUMROAD TIP JAR ===\n"
+        "Love Cosmic Rays? Support further development:\n"
+        "https://beechem.dev/cosmic-rays/tip-jar\n"
+        "https://gumroad.com/l/cosmic-rays\n"
         "====================================================";
     textEditor.setText(manual);
 }

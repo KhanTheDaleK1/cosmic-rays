@@ -26,6 +26,8 @@ public:
     
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                            bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+    void drawGroupComponentOutline (juce::Graphics& g, int width, int height, const juce::String& text,
+                                    const juce::Justification& position, juce::GroupComponent& group) override;
     void drawLabel (juce::Graphics& g, juce::Label& label) override;
     
     struct Colors {
