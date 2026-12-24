@@ -669,8 +669,9 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     testRiffButton.setTooltip("Built-in Test Riff: generates a clean arpeggio so scopes and grains react without an interface");
     testRiffButton.onClick = [this]() { audioProcessor.setTestRiffEnabled(testRiffButton.getToggleState()); };
 
-    addAndMakeVisible (panicButton); panicButton.setButtonText ("PANIC");
-    panicButton.setColour(juce::TextButton::buttonColourId, juce::Colours::red);
+    addAndMakeVisible (panicButton); panicButton.setButtonText ("CLEAR");
+    panicButton.setLookAndFeel(&customLookAndFeel);
+    panicButton.setTooltip("Clear Phrase Looper, Freeze buffer, and lingering tails");
     panicButton.onClick = [this]() { audioProcessor.getGranularEngine().panic(); };
 
     addChildComponent (updateButton); updateButton.setButtonText ("UPDATE!");
