@@ -47,15 +47,23 @@ public:
         for (int k = 0; k < 4; ++k)
         {
             const float pos = readPos4[k];
-            const int i0 = (int)pos;
-            const float frac = pos - (float)i0;
+            const int i1 = (int)std::floor(pos);
+            const float f = pos - (float)i1;
 
-            int p0 = i0 % maxDelaySamples;
-            if (p0 < 0) p0 += maxDelaySamples;
-            int p1 = (i0 + 1) % maxDelaySamples;
-            if (p1 < 0) p1 += maxDelaySamples;
+            auto wrap = [maxDelaySamples](int idx) noexcept {
+                int p = idx % maxDelaySamples;
+                return p < 0 ? p + maxDelaySamples : p;
+            };
 
-            outSamples4[k] = samples[p0] + frac * (samples[p1] - samples[p0]);
+            const float y0 = samples[wrap(i1 - 1)];
+            const float y1 = samples[wrap(i1)];
+            const float y2 = samples[wrap(i1 + 1)];
+            const float y3 = samples[wrap(i1 + 2)];
+
+            const float a0 = -0.5f * y0 + 1.5f * y1 - 1.5f * y2 + 0.5f * y3;
+            const float a1 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+            const float a2 = -0.5f * y0 + 0.5f * y2;
+            outSamples4[k] = ((a0 * f + a1) * f + a2) * f + y1;
         }
     }
 };

@@ -74,6 +74,9 @@ void GranularEngine::prepare(double sampleRate, int samplesPerBlock, int numChan
     pTrails = apvts.getRawParameterValue("TRAILS");
     loopWritePos = 0; loopReadPos = 0; loopLength = 0; wasLooperRec = false;
     granuleSpawnTimer = 0.0f; strumCooldown = 0;
+    fbLpState[0] = fbLpState[1] = 0.0f;
+    fbHpState[0] = fbHpState[1] = 0.0f;
+    fbHpPrevIn[0] = fbHpPrevIn[1] = 0.0f;
 
     juce::dsp::ProcessSpec spec{ sampleRate, (juce::uint32)samplesPerBlock, (juce::uint32)numChannels };
 
@@ -267,7 +270,7 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         }
         else if (algo == 1) {
             // Seq: Rearranged rhythmic sequences
-            g.length = lenBase * (0.4f + repeats * 2.0f);
+            g.length = juce::jlimit(1024.0f, (float)fs * 0.45f, lenBase * (0.4f + repeats * 0.6f));
             if (mode == 0) {
                 g.velocity = (stepCount % 2 == 0) ? 1.0f : 0.5f;
                 if (dist(rng) > activity) g.velocity = 1.0f; 
@@ -287,35 +290,34 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         }
         else if (algo == 2) {
             // Glide: Ballistic Pitch Trajectory 
-            g.length = lenBase * (1.0f + repeats * 8.0f);
+            g.length = juce::jlimit(2048.0f, (float)fs * 0.7f, lenBase * (0.7f + repeats * 0.9f));
             g.velocity = 1.0f;
             if (mode == 0)      g.targetVelocity = 0.5f; 
             else if (mode == 1) g.targetVelocity = 2.0f; 
-            else if (mode == 2) g.targetVelocity = (dist(rng) < 0.5f) ? 1.2f : 0.8f; 
+            else if (mode == 2) g.targetVelocity = (dist(rng) < 0.5f) ? 1.25f : 0.8f; 
             else {
                 float intervals[] = { 1.0f, 1.25f, 1.5f, 2.0f, 1.0f, 0.75f, 0.5f };
                 g.velocity = intervals[stepCount % 7];
                 g.targetVelocity = g.velocity;
             }
-            // Acceleration (dV/dt) over grain duration
             g.acceleration = (g.targetVelocity - g.velocity) / g.length;
         }
         else if (algo == 3) {
             // Haze: Atmospheric clouds
-            g.length = lenBase * (1.5f + repeats * 5.0f);
+            g.length = juce::jlimit(4096.0f, (float)fs * 0.85f, lenBase * (0.8f + repeats * 0.8f));
             if (mode == 0)      g.velocity = 1.0f; 
             else if (mode == 1) g.velocity = (dist(rng) < 0.6f) ? 0.5f : 1.0f; 
             else if (mode == 2) g.velocity = (dist(rng) < 0.6f) ? 2.0f : 1.0f; 
             else {
-                float ss[] = { 0.5f, 1.0f, 2.0f };
-                g.velocity = ss[juce::jmin(2, (int)(dist(rng) * 3.0f))]; 
+                float ss[] = { 0.5f, 1.0f, 1.5f, 2.0f };
+                g.velocity = ss[juce::jmin(3, (int)(dist(rng) * 4.0f))]; 
             }
             g.targetVelocity = g.velocity;
             g.filterCutoff = 0.5f + (1.0f - activity) * 0.4f;
         }
         else if (algo == 4) {
             // Tunnel: Resonant drones
-            g.length = lenBase * (4.0f + repeats * 10.0f);
+            g.length = juce::jlimit(6144.0f, (float)fs * 1.1f, lenBase * (1.2f + repeats * 1.0f));
             if (mode == 0)      g.velocity = 1.0f;
             else if (mode == 1) g.velocity = 0.5f; 
             else if (mode == 2) {
@@ -323,22 +325,23 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
                 g.velocity = 1.0f;
             }
             else {
-                g.velocity = 1.0f + (std::sin(grainClock * 0.05f) * 0.05f);
+                g.velocity = (s % 2 == 0) ? 0.5f : 1.0f;
             }
             g.targetVelocity = g.velocity;
         }
         else if (algo == 5) {
-            // Strum: Pointillistic plucked textures
-            g.length = 1500.0f + (activity * 3000.0f); 
-            if (mode == 0)      g.velocity = 1.0f;
-            else if (mode == 1) g.velocity = 0.5f; 
-            else if (mode == 2) g.velocity = 2.0f; 
+            // Strum: Pointillistic cascading bursts across stereo field
+            g.length = 1800.0f + (activity * 3600.0f); 
+            offset += (float)s * 0.022f * (float)fs;
+            g.pan = juce::jlimit(0.1f, 0.9f, 0.5f + ((s % 2 == 0 ? -1.0f : 1.0f) * (0.15f + spread * 0.35f)));
+            if (mode == 0)      g.velocity = (s % 2 == 0) ? 1.0f : 1.5f;
+            else if (mode == 1) g.velocity = (s % 2 == 0) ? 0.5f : 1.0f; 
+            else if (mode == 2) g.velocity = (s % 2 == 0) ? 1.5f : 2.0f; 
             else {
-                float ss[] = { 0.5f, 1.0f, 2.0f, 4.0f };
+                float ss[] = { 0.5f, 1.0f, 1.5f, 2.0f };
                 g.velocity = ss[juce::jmin(3, (int)(dist(rng) * 4.0f))]; 
             }
             g.targetVelocity = g.velocity;
-            g.windowType = 2; 
         }
         else if (algo == 6) {
             // Blocks: Predictable glitches
@@ -388,23 +391,25 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
             g.targetVelocity = g.velocity;
         }
         else if (algo == 9) {
-            // Pattern: Rhythmic delay taps
-            g.length = lenBase * 0.5f;
-            if (mode == 0)      offset = samplesPerStep * 3.0f; 
-            else if (mode == 1) offset = samplesPerStep * 0.666f; 
-            else if (mode == 2) offset = samplesPerStep * (float)(stepCount % 4 + 1) * 0.5f; 
-            else                offset = (float)fs * 0.05f * (float)(dist(rng) * 10.0f); 
+            // Pattern: Rhythmic multi-tap delay with stereo ping-pong
+            g.length = juce::jlimit(1024.0f, (float)fs * 0.5f, samplesPerStep * 0.85f);
+            g.pan = juce::jlimit(0.1f, 0.9f, (s % 2 == 0) ? (0.5f - spread * 0.4f) : (0.5f + spread * 0.4f));
+            if (mode == 0)      offset = samplesPerStep * (float)(s + 1); 
+            else if (mode == 1) offset = samplesPerStep * (0.75f * (float)(s + 1)); 
+            else if (mode == 2) offset = samplesPerStep * (float)((stepCount + s) % 4 + 1) * 0.5f; 
+            else                offset = samplesPerStep * (0.5f + 0.5f * (float)s) + (float)fs * 0.03f * dist(rng); 
             
             g.velocity = 1.0f; g.targetVelocity = 1.0f;
         }
         else if (algo == 10) {
-            // Warp: Tape Drift
-            g.length = lenBase * 0.8f;
+            // Warp: Tape-warped delay echoes
+            g.length = juce::jlimit(2048.0f, (float)fs * 0.65f, samplesPerStep * 0.9f);
+            offset = samplesPerStep * (1.0f + 0.5f * (float)s);
             g.velocity = 1.0f;
-            if (mode == 1) g.targetVelocity = 0.95f; 
-            else if (mode == 2) g.targetVelocity = 1.05f; 
+            if (mode == 1) g.targetVelocity = 0.94f; 
+            else if (mode == 2) g.targetVelocity = 1.06f; 
             else {
-                float flutter = std::sin(grainClock * 0.2f) * 0.02f;
+                float flutter = std::sin(grainClock * 0.2f) * 0.025f;
                 g.velocity = 1.0f + flutter;
                 g.targetVelocity = g.velocity;
             }
@@ -445,7 +450,9 @@ void GranularEngine::scheduleGrains(float activity, float timeMs, float shape, i
         else if (g.currentPos >= (float)maxDelaySamples) g.currentPos -= (float)maxDelaySamples;
         g.startPos = g.currentPos;
         if (globalWin > 0) g.windowType = globalWin - 1;
-        else if (algo == 0 || algo == 3 || algo == 4) g.windowType = 5; // Lush click-free Hann for Mosaic/Haze/Tunnel
+        else if (algo == 0 || algo == 3 || algo == 4 || algo == 9 || algo == 10) g.windowType = 5; // Click-free Hann
+        else if (algo == 5) g.windowType = 2; // Soft-attack plucked envelope for Strum
+        else if (algo == 6) g.windowType = 3; // Smooth trapezoid gate for Blocks
         else g.windowType = mode;
         for (auto& f : grainFilters[grainIndex]) { f.x1 = 0; f.y1 = 0; };
     }
@@ -725,14 +732,20 @@ void GranularEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::AudioP
                 }
             }
 
-            const float dryTerm = killDry ? 0.0f : (dryInput * (1.0f - mixS));
+            const float dryTerm = (killDry ? 0.0f : (dryInput * (1.0f - mixS))) * interruptGate;
             wetBuffer.setSample(ch, i, wet * masterWetS * mixS);
             buffer.setSample(ch, i, dryTerm + loopSample);
 
             if (!freeze) {
-                float fb = wet * repeatsS * 0.98f; 
-                if (!std::isfinite(fb)) fb = 0.0f;
-                delayBuffer.setSample(ch, writeIdx, std::tanh(dryInput + fb));
+                float fbRaw = wet * repeatsS * 0.78f;
+                if (!std::isfinite(fbRaw)) fbRaw = 0.0f;
+                // Warm feedback damping (~6.5 kHz LP + ~65 Hz DC/sub-mud HP)
+                const int fbIdx = (ch == 0) ? 0 : 1;
+                fbLpState[fbIdx] += 0.52f * (fbRaw - fbLpState[fbIdx]);
+                const float hpOut = 0.992f * (fbHpState[fbIdx] + fbLpState[fbIdx] - fbHpPrevIn[fbIdx]);
+                fbHpPrevIn[fbIdx] = fbLpState[fbIdx];
+                fbHpState[fbIdx] = hpOut;
+                delayBuffer.setSample(ch, writeIdx, std::tanh(dryInput + hpOut));
             }
         }
 

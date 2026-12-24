@@ -201,6 +201,9 @@ private:
 
     float granuleSpawnTimer = 0.0f;
     int strumCooldown = 0;
+    float fbLpState[2] = { 0.0f, 0.0f };
+    float fbHpState[2] = { 0.0f, 0.0f };
+    float fbHpPrevIn[2] = { 0.0f, 0.0f };
 
 
     juce::AudioBuffer<float> wetBuffer;
