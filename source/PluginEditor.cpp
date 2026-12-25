@@ -255,8 +255,8 @@ void CustomLookAndFeel::drawGroupComponentOutline (juce::Graphics& g, int width,
 
     auto textWidth = font.getStringWidthFloat (text) + 16.0f;
     auto textHeight = 14.0f;
-    auto indent = 3.0f;
-    auto topOffset = 10.0f; // Increased offset
+    auto indent = 4.0f;
+    auto topOffset = 20.0f; // Increased offset
 
     juce::Path p;
     // Draw rounded box outline cleanly below the header text area
@@ -266,7 +266,7 @@ void CustomLookAndFeel::drawGroupComponentOutline (juce::Graphics& g, int width,
     g.strokePath (p, juce::PathStrokeType (1.2f));
 
     // Clear background behind header text so border line doesn't cut through text
-    auto headerRect = juce::Rectangle<float> ((lgWidth - textWidth) * 0.5f, topOffset - 2.0f, textWidth, textHeight);
+    auto headerRect = juce::Rectangle<float> ((lgWidth - textWidth) * 0.5f, topOffset - 1.0f, textWidth, textHeight);
     g.setColour (juce::Colour (0xff12161c)); // Match editor background
     g.fillRect (headerRect);
 
@@ -354,8 +354,7 @@ HelpComponent::HelpComponent(const juce::String& version) {
         "- REV PROB: Reverse grain probability.\n\n"
         "=== SUPPORT & GUMROAD TIP JAR ===\n"
         "Love Cosmic Rays? Support further development:\n"
-        "https://beechem.dev/cosmic-rays/tip-jar\n"
-        "https://gumroad.com/l/cosmic-rays\n"
+        "https://gumroad.com/l/cosmic-rays (Tip Jar)\n"
         "====================================================";
     textEditor.setText(manual);
 }
@@ -1506,7 +1505,7 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
 void CosmicRaysAudioProcessorEditor::resized() {
     auto area = getLocalBounds().reduced (22, 14); 
     auto header = area.removeFromTop (80); 
-    auto footer = area.removeFromBottom (110);
+    auto footer = area.removeFromBottom (120);
     
     // 1. Header Buttons
     helpButton.setBounds(header.removeFromRight(30).removeFromTop(25).translated(0, 35));
@@ -1551,9 +1550,10 @@ void CosmicRaysAudioProcessorEditor::resized() {
     };
     
     auto setupSliderInCol = [&](juce::Slider& s, juce::Label& l, juce::Rectangle<int> rect) {
-        s.setBounds (rect.withTrimmedBottom (20)); 
-        l.setBounds (rect.withTop (rect.getBottom() - 20));
+        s.setBounds (rect.withTrimmedBottom (28)); 
+        l.setBounds (rect.withTop (rect.getBottom() - 26));
     };
+
 
     // Column 1: TIME / BUFFER
     auto col1 = mainArea.removeFromLeft(colW);
@@ -1602,13 +1602,14 @@ void CosmicRaysAudioProcessorEditor::resized() {
     // 4. Footer Area
     auto footerLeft = footer.removeFromLeft(290); 
     looperBox.setBounds(footerLeft.reduced(5, 5));
-    auto looperArea = looperBox.getBounds().reduced(8, 16);
+    auto looperArea = looperBox.getBounds().reduced(8, 20);
     looperModeBox.setBounds (looperArea.removeFromLeft(70).reduced(0, 6));
     looperRecButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 8));
     looperOdubButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 8)); 
     
     // Stack Quant and Rev buttons to ensure readability
     auto toggleArea = looperArea;
+    toggleArea.removeFromTop(10);
     quantizeButton.setBounds (toggleArea.removeFromTop(toggleArea.getHeight()/2).reduced(2));
     reverseButton.setBounds (toggleArea.reduced(2));
     
