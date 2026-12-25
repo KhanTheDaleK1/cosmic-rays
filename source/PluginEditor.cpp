@@ -253,7 +253,7 @@ void CustomLookAndFeel::drawGroupComponentOutline (juce::Graphics& g, int width,
     auto font = juce::Font (juce::FontOptions (11.0f, juce::Font::bold));
     g.setFont (font);
 
-    auto textWidth = font.getStringWidthFloat (text) + 16.0f;
+    auto textWidth = juce::GlyphArrangement::getStringWidth(font, text) + 16.0f;
     auto textHeight = 14.0f;
     auto indent = 4.0f;
     auto topOffset = 20.0f; // Increased offset
@@ -293,7 +293,7 @@ void CustomLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
 
     juce::Font f(juce::FontOptions(juce::jlimit(8.5f, 10.5f, b.getHeight() * 0.56f), juce::Font::bold));
     g.setFont(f);
-    const float textW = juce::jmin(b.getWidth() - 2.0f, f.getStringWidthFloat(text) + 12.0f);
+    const float textW = juce::jmin(b.getWidth() - 2.0f, juce::GlyphArrangement::getStringWidth(f, text) + 12.0f);
     const float pillH = juce::jmin(b.getHeight() - 1.0f, 16.0f);
     const auto strip = juce::Rectangle<float>(b.getCentreX() - textW * 0.5f,
                                               b.getCentreY() - pillH * 0.5f,

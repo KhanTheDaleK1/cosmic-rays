@@ -65,6 +65,14 @@ add_executable(GranularEngineTests
 )
 target_include_directories(GranularEngineTests PRIVATE source)
 
+add_executable(PresetValidationTest
+    tests/PresetValidationTest.cpp
+    source/GranularEngine.cpp
+    source/PluginProcessor.cpp
+    source/PluginEditor.cpp
+)
+target_include_directories(PresetValidationTest PRIVATE source)
+
 # --- SIMD & Optimization Flags ---
 if(MSVC)
     target_compile_options(CosmicRays PRIVATE /O2 /fp:fast /arch:AVX2)
@@ -72,9 +80,11 @@ if(MSVC)
 else()
     target_compile_options(CosmicRays PRIVATE -O3 -ffast-math -ftree-vectorize -funroll-loops)
     target_compile_options(GranularEngineTests PRIVATE -O3 -ffast-math -ftree-vectorize -funroll-loops)
+    target_compile_options(PresetValidationTest PRIVATE -O3 -ffast-math -ftree-vectorize -funroll-loops)
     if(APPLE)
         target_compile_options(CosmicRays PRIVATE -mcpu=apple-m1)
         target_compile_options(GranularEngineTests PRIVATE -mcpu=apple-m1)
+        target_compile_options(PresetValidationTest PRIVATE -mcpu=apple-m1)
     else()
         target_compile_options(CosmicRays PRIVATE -march=native)
         target_compile_options(GranularEngineTests PRIVATE -march=native)
@@ -93,6 +103,19 @@ target_link_libraries(GranularEngineTests PRIVATE
     juce::juce_dsp
 )
 add_test(NAME GranularEngineTests COMMAND GranularEngineTests)
+
+target_link_libraries(PresetValidationTest PRIVATE
+    CosmicRaysData
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_gui_extra
+    juce::juce_gui_basics
+    juce::juce_graphics
+    juce::juce_events
+    juce::juce_core
+    juce::juce_dsp
+)
+add_test(NAME PresetValidationTest COMMAND PresetValidationTest)
 
 target_link_libraries(CosmicRays PRIVATE
     CosmicRaysData
