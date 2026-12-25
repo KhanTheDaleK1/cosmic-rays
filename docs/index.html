@@ -381,10 +381,32 @@
             box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
             transform: rotateX(5deg);
             transition: transform 0.5s ease;
+            cursor: zoom-in;
         }
 
         .mockup:hover {
             transform: rotateX(0deg);
+        }
+
+        /* Lightbox */
+        .lightbox-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            cursor: zoom-out;
+        }
+        .lightbox-overlay.active {
+            display: flex;
+        }
+        .lightbox-overlay img {
+            max-width: 90vw;
+            max-height: 90vh;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0,212,255,0.3);
         }
 
         /* Features Grid */
@@ -491,7 +513,7 @@
     </nav>
 
     <section class="hero">
-        <div class="badge" id="release-badge">BETA v25.12.2026-0501 AVAILABLE NOW</div>
+        <div class="badge" id="release-badge">BETA v25.12.2026-0749 AVAILABLE NOW</div>
         <h1>A comprehensive effects plugin <br> for unconventional soundscapes.</h1>
         <div style="display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem;">
             <span class="badge" style="color: var(--accent-primary); border-color: var(--accent-primary);">AU (Audio Unit)</span>
@@ -643,8 +665,36 @@
         </p>
     </footer>
 
+    <div class="lightbox-overlay" id="lightbox">
+        <img src="" alt="Zoomed View">
+    </div>
+
     <script>
+        // Mockup Lightbox
+        const mockup = document.querySelector('.mockup');
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = lightbox.querySelector('img');
+
+        mockup.addEventListener('click', () => {
+            lightboxImg.src = mockup.src;
+            lightbox.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+
+        lightbox.addEventListener('click', () => {
+            lightbox.classList.remove('active');
+            document.body.style.overflow = 'auto';
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && lightbox.classList.contains('active')) {
+                lightbox.classList.remove('active');
+                document.body.style.overflow = 'auto';
+            }
+        });
+
         // Generate Stars
+
         const starsContainer = document.getElementById('stars');
         const starCount = 150;
 
