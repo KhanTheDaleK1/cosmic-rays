@@ -3,44 +3,101 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cosmic Rays - Granular Particle Synthesizer | Very Good Designs</title>
+    <title>Cosmic Rays - Generative Particle Delay | Very Good Designs</title>
     <link rel="stylesheet" href="../vg.css">
     <style>
-        body { background: #0a0b10; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; }
-        header { background: #12141c; border-bottom: 2px solid #8b5cf6; padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center; }
-        header h1 { margin: 0; font-size: 1.5rem; color: #a78bfa; font-family: monospace; }
+        header { background: #0f172a; border-bottom: 2px solid #3b82f6; padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+        @media (max-width: 720px) {
+            header { flex-direction: column; gap: 1rem; padding: 1rem; }
+            header nav a { padding: 1rem; display: block; }
+            .hero h2 { font-size: 1.8rem; }
+            .hero p { text-align: left; }
+            .hero { padding: 2rem 1rem !important; }
+        }
+        header h1 { margin: 0; font-size: 1.5rem; color: #60a5fa; font-family: monospace; }
         .hero { padding: 4rem 2rem; max-width: 900px; margin: 0 auto; text-align: center; }
         .hero h2 { font-size: 2.5rem; color: #fff; margin-bottom: 1rem; }
-        .hero p { font-size: 1.2rem; color: #94a3b8; line-height: 1.6; margin-bottom: 2rem; }
-        .cta-btn { background: #8b5cf6; color: #fff; padding: 0.8rem 2rem; font-size: 1.1rem; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-weight: bold; display: inline-block; transition: background 0.2s; }
-        .cta-btn:hover { background: #7c3aed; }
-        .specs { background: #161922; border: 1px solid #2d3748; border-radius: 8px; padding: 2rem; max-width: 800px; margin: 2rem auto; text-align: left; }
-        .specs h3 { color: #a78bfa; margin-top: 0; }
+        .hero p { font-size: 1.2rem; color: #cbd5e1; line-height: 1.6; margin-bottom: 2rem; }
+        .hero img { max-width: 100%; height: auto; margin: 0 auto 2rem; border-radius: 8px; border: 1px solid #222933; }
+        .cta-btn { background: #3b82f6; color: #fff; padding: 0.8rem 2rem; font-size: 1.1rem; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s; min-width: 48px; min-height: 48px; }
+        .cta-btn:hover { background: #2563eb; }
+        .specs { background: #0f172a; border: 1px solid #1e3a8a; border-radius: 8px; padding: 2rem; max-width: 800px; margin: 2rem auto; text-align: left; }
+        .specs h3 { color: #60a5fa; margin-top: 0; }
         .specs ul { color: #cbd5e1; padding-left: 1.5rem; line-height: 1.8; }
-        footer { text-align: center; padding: 3rem; color: #64748b; font-size: 0.9rem; }
+        footer { text-align: center; padding: 3rem; color: #cbd5e1; font-size: 1rem; }
+        footer a { color: #60a5fa; padding: 10px; display: inline-block; min-width: 48px; min-height: 48px; }
     </style>
 </head>
 <body>
     <header>
-        <h1>⚡ COSMIC RAYS</h1>
-        <a href="../index.html" style="color: #a78bfa; text-decoration: none;">&larr; Back to Hub</a>
+        <h1>☄️ COSMIC RAYS</h1>
+        <nav>
+            <a href="../index.html" style="color: #60a5fa; text-decoration: none;">&larr; Back to Hub</a>
+        </nav>
     </header>
-    <div class="hero">
-        <h2>Granular Particle Synthesizer</h2>
-        <p>Transform any audio source into lush cosmic nebulas, glassy textures, and infinite grain clouds. Featuring real-time stochastic grain scattering, spectral smear, and resonant ladder filters.</p>
+    <div class="hero" style="padding: 6rem 2rem;">
+        <h2>Generative Particle Delay</h2>
+        <img src="../assets/cosmic_rays.png?v=20261224b" alt="Cosmic Rays UI" class="zoomable">
+        <p>A granular delay engine inspired by cloud chambers and particle physics. Each repeat is a unique event, ionizing your signal into a wash of stardust.</p>
+        
+        <div class="audio-player">
+            <h4>Live Demo: Ionization</h4>
+            <audio controls preload="none">
+                <source src="../assets/audio/cosmic_rays_demo.mp3" type="audio/mpeg">
+                <div class="fallback">Your browser does not support the audio element.</div>
+            </audio>
+        </div>
+        
+        <div class="audio-player">
+            <h4>Live Demo: Ionization</h4>
+            <audio controls preload="none">
+                <source src="../assets/audio/cosmic_rays_demo.mp3" type="audio/mpeg">
+                <div class="fallback">Your browser does not support the audio element.</div>
+            </audio>
+        </div>
+
         <a href="https://ko-fi.com/verygooddesigns" class="cta-btn" target="_blank" rel="noopener">Get Cosmic Rays ($15) or Trio Bundle ($24)</a>
     </div>
-    <div class="specs">
-        <h3>Hardware Specifications & Features</h3>
+    <div class="specs" style="margin: 4rem auto;">
+        <h3>Technical Specifications</h3>
         <ul>
-            <li><strong>Grain Engine:</strong> Up to 512 simultaneous voices with random pitch, duration, and pan scatter.</li>
-            <li><strong>Spectral Freeze:</strong> Infinite sustain of complex harmonic spectra with tilt EQ.</li>
-            <li><strong>Modulation:</strong> 3 tempo-synced LFOs with morphing waveforms and random sample-and-hold.</li>
-            <li><strong>Formats:</strong> VST3, AU, AAX, and Standalone for macOS and Windows.</li>
+            <li><strong>Particle Engine:</strong> Stochastic grain trigger system for unpredictable textures.</li>
+            <li><strong>Cloud Diffuser:</strong> 8-tap diffusion network for shimmering tails.</li>
+            <li><strong>Isotope Filter:</strong> Dual-slope resonance control for tonal shaping.</li>
+            <li><strong>Formats:</strong> VST3, AU, Standalone (macOS/Windows).</li>
         </ul>
     </div>
     <footer>
-        &copy; Very Good Designs. All rights reserved. <a href="https://beechem.dev/very-good/" style="color: #8b5cf6;">beechem.dev/very-good/</a>
+        &copy; Very Good Designs. All rights reserved. <a href="https://beechem.dev/very-good/" style="color: #60a5fa;">beechem.dev/very-good/</a>
     </footer>
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const overlay = document.createElement('div');
+        overlay.className = 'lightbox-overlay';
+        const img = document.createElement('img');
+        overlay.appendChild(img);
+        document.body.appendChild(overlay);
+
+        document.querySelectorAll('.zoomable').forEach(zoomableImg => {
+            zoomableImg.addEventListener('click', () => {
+                img.src = zoomableImg.src;
+                img.alt = zoomableImg.alt;
+                overlay.classList.add('active');
+            });
+        });
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) {
+                overlay.classList.remove('active');
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && overlay.classList.contains('active')) {
+                overlay.classList.remove('active');
+            }
+        });
+    });
+    </script>
 </body>
 </html>
