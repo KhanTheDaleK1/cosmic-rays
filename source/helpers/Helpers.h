@@ -56,7 +56,10 @@ struct Grain {
     int customID = 0;           
 };
 
-static constexpr int MAX_GRAINS = 256;
+#ifndef COSMIC_MAX_GRAINS
+#define COSMIC_MAX_GRAINS 256
+#endif
+static constexpr int MAX_GRAINS = COSMIC_MAX_GRAINS;
 
 /**
  * Real-Time Safe Grain Management

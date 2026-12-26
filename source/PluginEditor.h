@@ -46,11 +46,22 @@ public:
 
 class FilterVisualizer : public juce::Component {
 public:
-    FilterVisualizer(CosmicRaysAudioProcessor& p) : audioProcessor(p) {}
+    FilterVisualizer(CosmicRaysAudioProcessor& p)
+        : audioProcessor(p),
+          fft(fftOrder),
+          hannWindow(fftSize, juce::dsp::WindowingFunction<float>::hann) {
+        fftData.fill(0.0f);
+        smoothedBins.fill(0.0f);
+    }
     void paint(juce::Graphics& g) override;
 private:
+    static constexpr int fftOrder = 9; // 512-point FFT matching scopeBuffer
+    static constexpr int fftSize = 1 << fftOrder;
     CosmicRaysAudioProcessor& audioProcessor;
-    float smoothedPeak = 0.0f;
+    juce::dsp::FFT fft;
+    juce::dsp::WindowingFunction<float> hannWindow;
+    std::array<float, fftSize * 2> fftData;
+    std::array<float, fftSize / 2> smoothedBins;
 };
 
 class PitchVisualizer : public juce::Component {
@@ -106,6 +117,8 @@ private:
     juce::ToggleButton keepOldButton;
     juce::String downloadUrl;
     juce::String newVersionTag;
+    std::atomic<bool> archiveRequested { false };
+    std::shared_ptr<std::atomic<bool>> aliveFlag = std::make_shared<std::atomic<bool>>(true);
 };
 
 // ... other includes if they were there ...
@@ -138,11 +151,12 @@ private:
 
     juce::Slider activitySlider, repeatsSlider, filterSlider, spaceSlider, mixSlider, loopLevelSlider, gainSlider;
     juce::Slider modRateSlider, modDepthSlider, spraySlider, spreadSlider;
-    juce::Slider jitterSlider, revProbSlider;
+    juce::Slider jitterSlider, revProbSlider, resonanceSlider;
     juce::ComboBox algoBox, looperModeBox, windowTypeBox, presetBox, categoryBox;
     juce::GroupComponent looperBox, timeBox, shapeBox;
     juce::TextButton helpButton, shiftButton, tapButton, looperRecButton, looperOdubButton, freezeButton; 
     juce::TextButton undoButton, redoButton, feedbackButton, testRiffButton, updateButton, panicButton;
+    juce::TextButton diceButton; // Added for micro-preset dice randomization
     juce::TextButton quantizeButton, reverseButton;
     juce::TextButton time1_4Button, time1_2Button, time1xButton, time2xButton, time4xButton, time8xButton;
     juce::TextButton shapeAButton, shapeBButton, shapeCButton, shapeDButton;
@@ -150,14 +164,14 @@ private:
 
     juce::Label activityLabel, repeatsLabel, filterLabel, spaceLabel, mixLabel, loopLevelLabel, algoLabel, gainLabel, looperModeLabel;
     juce::Label modRateLabel, modDepthLabel, killDryLabel, trailsLabel, sprayLabel, spreadLabel;
-    juce::Label jitterLabel, revProbLabel;
+    juce::Label jitterLabel, revProbLabel, resonanceLabel;
     juce::Label resLabel, modRateLabelHeader, modDepthLabelHeader;
     juce::Label cpuLabel, ramLabel;
     juce::Label waveformVisLabel, pitchVisLabel, filterVisLabel;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> activityAttach, repeatsAttach, filterAttach, spaceAttach, mixAttach, loopLevelAttach, gainAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> modRateAttach, modDepthAttach, sprayAttach, spreadAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> jitterAttach, revProbAttach;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> jitterAttach, revProbAttach, resonanceAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> algoAttach, looperModeAttach, windowTypeAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> quantizeAttach, reverseAttach, freezeAttach, looperRecAttach, looperOdubAttach, killDryAttach, trailsAttach;
 

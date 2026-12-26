@@ -104,6 +104,17 @@ void CosmicRaysAudioProcessor::setCurrentProgram (int) {}
 const juce::String CosmicRaysAudioProcessor::getProgramName (int) { return {}; }
 void CosmicRaysAudioProcessor::changeProgramName (int, const juce::String&) {}
 
+void CosmicRaysAudioProcessor::randomizeParameters() {
+    juce::Random rng;
+    // Safe musical ranges
+    if (auto* p = apvts.getParameter("SPRAY"))
+        p->setValueNotifyingHost(rng.nextFloat() * 0.4f + 0.1f); // 0.1 - 0.5
+    if (auto* p = apvts.getParameter("SPREAD"))
+        p->setValueNotifyingHost(rng.nextFloat() * 0.5f + 0.25f); // 0.25 - 0.75
+    if (auto* p = apvts.getParameter("ACTIVITY"))
+        p->setValueNotifyingHost(rng.nextFloat() * 0.3f + 0.35f); // 0.35 - 0.65
+}
+
 void CosmicRaysAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock) {
     loadMeasurer.reset(sampleRate, samplesPerBlock);
     int numChannels = std::max(getTotalNumInputChannels(), getTotalNumOutputChannels());

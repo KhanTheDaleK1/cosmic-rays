@@ -50,6 +50,8 @@ juce_add_plugin(CosmicRays
     PRODUCT_NAME "Cosmic Rays"
     BUNDLE_ID "com.verygood.cosmicrays"
     LV2URI "https://beechem.dev/cosmic-rays"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon_big.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon_small.png"
 )
 
 target_sources(CosmicRays PRIVATE ${PLUGIN_SOURCES})

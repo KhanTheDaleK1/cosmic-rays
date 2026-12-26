@@ -18,12 +18,58 @@
   ==============================================================================
 */
 #pragma once
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
+#ifndef COSMIC_HEADLESS
+ #include <juce_audio_processors/juce_audio_processors.h>
+#endif
 #include <vector>
 #include <random>
 #include "./helpers/Helpers.h"
 #include "./dsp/BufferReaders.h"
+
+/**
+ * Plain C++ parameter snapshot for headless / hardware pedal targets (no APVTS required).
+ */
+struct CosmicEngineParams
+{
+    float activity = 0.5f;
+    float time = 0.5f;
+    float shape = 0.5f;
+    float repeats = 0.5f;
+    float filter = 0.95f;
+    float space = 0.3f;
+    float mix = 0.5f;
+    float gain = 1.0f;
+    float masterWetVol = 0.7f;
+    float loopLevel = 0.8f;
+    float spray = 0.2f;
+    float spread = 0.5f;
+    float pitchJitter = 0.0f;
+    float revProb = 0.0f;
+    float modRate = 0.5f;
+    float modDepth = 0.2f;
+    float resonance = 0.1f;
+    float stereoWidth = 1.0f;
+    float snapStrength = 0.5f;
+    float loopFade = 1.0f;
+    float pitchDrift = 0.2f;
+    float bpm = 120.0f;
+    float looperSpeed = 1.0f;
+    int algo = 0;
+    int windowType = 0;
+    int looperMode = 1;
+    int subdiv = 2;
+    int reverbMode = 2;
+    bool freeze = false;
+    bool looperQuant = false;
+    bool looperRev = false;
+    bool killDry = false;
+    bool looperRec = false;
+    bool looperOdub = false;
+    bool tempoMode = false;
+    bool trails = true;
+};
 
 /**
  * Grain Structure
@@ -46,16 +92,13 @@ class GranularEngine {
 public:
     GranularEngine();
     
-    /**
-     * Initializes all buffers and DSP chains.
-     * @param numChannels Maximum channels supported (max of input/output)
-     */
+    void prepare(double sampleRate, int samplesPerBlock, int numChannels, const CosmicEngineParams& initialParams = {});
+    void processBlock(juce::AudioBuffer<float>& buffer, const CosmicEngineParams& params);
+
+   #ifndef COSMIC_HEADLESS
     void prepare(double sampleRate, int samplesPerBlock, int numChannels, juce::AudioProcessorValueTreeState& apvts);
-    
-    /**
-     * Main processing loop called by the AudioProcessor.
-     */
     void processBlock(juce::AudioBuffer<float>& buffer, juce::AudioProcessorValueTreeState& apvts);
+   #endif
     
     /**
      * Panic / All-Notes-Off: immediately clear all buffers, stop all grains,
@@ -70,7 +113,20 @@ public:
         int scopeWriteIdx = 0;
         float stereoWidth = 1.0f;
     };
+    struct GrainSnapshot {
+        float pan = 0.5f;
+        float speed = 1.0f;
+        float ageNorm = 0.0f;
+        bool reverse = false;
+    };
     const VisualizerState& getVisualizerState() const { return visualizerState; }
+    int getGrainSnapshots(std::array<GrainSnapshot, MAX_GRAINS>& out) const {
+        const int idx = grainSnapReadIdx.load(std::memory_order_acquire);
+        const int count = juce::jlimit(0, MAX_GRAINS, grainSnapCounts[static_cast<size_t>(idx)]);
+        for (int i = 0; i < count; ++i)
+            out[static_cast<size_t>(i)] = grainSnapBufs[static_cast<size_t>(idx)][static_cast<size_t>(i)];
+        return count;
+    }
 
     // Getters for Visualizers (atomic readouts to avoid audio/UI data races)
     const std::vector<Grain>& getGrains() const { return grains; }
@@ -102,7 +158,6 @@ private:
 
     // --- Core Memory Partitions ---
     juce::AudioBuffer<float> delayBuffer; // Primary real-time ring buffer
-    juce::AudioBuffer<float> holdBuffer;  // Frozen sampler partition
     juce::AudioBuffer<float> loopBuffer;  // Dedicated Phrase Looper storage
     //juce::AudioBuffer<float> mdlBuffer;   // Global Pitch Modulation buffer (8192 samples)
 
@@ -137,6 +192,9 @@ private:
     std::atomic<int> uiWriteIdx { 0 };
     std::atomic<float> uiOutputFollower { 0.0f };
     std::atomic<float> uiActiveGrainCount { 0.0f };
+    std::array<std::array<GrainSnapshot, MAX_GRAINS>, 2> grainSnapBufs {};
+    std::array<int, 2> grainSnapCounts { 0, 0 };
+    std::atomic<int> grainSnapReadIdx { 0 };
     bool transientDetected = false;
     // float noiseMod = 0.0f, noiseTarget = 0.0f;
     float currentActiveGrainCount = 0.0f;
@@ -162,7 +220,8 @@ private:
     std::mt19937 rng;
     std::uniform_real_distribution<float> dist;
     double fs = 44100.0;
-    int maxDelaySamples = 0, maxHoldSamples = 0;
+    int maxDelaySamples = 0;
+   #ifndef COSMIC_HEADLESS
     // --- Audio Thread Safe Parameter Caching ---
     std::atomic<float>* pActivity = nullptr;
     std::atomic<float>* pTime = nullptr;
@@ -200,6 +259,7 @@ private:
     std::atomic<float>* pReverbMode = nullptr;
     std::atomic<float>* pTrails = nullptr;
     std::atomic<float>* pLooperSpeed = nullptr;
+   #endif
 
     float granuleSpawnTimer = 0.0f;
     int strumCooldown = 0;
@@ -213,7 +273,6 @@ private:
     Helpers helpers;
     int recordedSamples = 0;
     float prevEnv = 0.0f;
-    int lastStep = 0;
     BufferReaders bufferReaders;
     VisualizerState visualizerState;
 };

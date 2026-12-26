@@ -19,6 +19,7 @@ public:
         juce::String category;
         juce::String description;
         bool isFactory = false;
+        int starRating = 0; // 0 = unrated, 1-5 = star rating / favorite
     };
 
     enum class LoadResult
@@ -99,6 +100,15 @@ public:
         }
     }
 
+    juce::String getPresetCategory(const juce::File& file)
+    {
+        juce::XmlDocument xmlDoc(file);
+        std::unique_ptr<juce::XmlElement> xml(xmlDoc.getDocumentElement());
+        if (xml != nullptr && xml->hasAttribute("category"))
+            return xml->getStringAttribute("category");
+        return "Uncategorized";
+    }
+
     juce::StringArray getPresetList(const juce::File& directory, const juce::String& categoryFilter = "")
     {
         juce::StringArray presets;
@@ -109,13 +119,36 @@ public:
         return presets;
     }
 
-    juce::String getPresetCategory(const juce::File& file)
+    void setPresetRating(const juce::File& file, int rating)
     {
         juce::XmlDocument xmlDoc(file);
         std::unique_ptr<juce::XmlElement> xml(xmlDoc.getDocumentElement());
-        if (xml != nullptr && xml->hasAttribute("category"))
-            return xml->getStringAttribute("category");
-        return "Uncategorized";
+        if (xml == nullptr)
+        {
+            // If file doesn't exist yet as xml, create a basic state element
+            xml = std::make_unique<juce::XmlElement>(apvts.state.getType());
+        }
+        xml->setAttribute("rating", juce::jlimit(0, 5, rating));
+        xml->writeTo(file);
+    }
+
+    int getPresetRating(const juce::File& file)
+    {
+        juce::XmlDocument xmlDoc(file);
+        std::unique_ptr<juce::XmlElement> xml(xmlDoc.getDocumentElement());
+        if (xml != nullptr && xml->hasAttribute("rating"))
+            return xml->getIntAttribute("rating");
+        return 0;
+    }
+
+    juce::StringArray getFavoritePresets(const juce::File& directory)
+    {
+        juce::StringArray favs;
+        foreachFile(directory, "*.xml", [&](const juce::File& f) {
+            if (getPresetRating(f) > 0)
+                favs.add(f.getFileNameWithoutExtension());
+        });
+        return favs;
     }
 
     static juce::Array<PresetInfo> getFilteredFactoryPresets(const juce::String& categoryFilter = "")
@@ -138,30 +171,30 @@ public:
         juce::Array<PresetInfo> presets;
 
         // 1. Init / Clean Slate
-        presets.add({"Init", "Utility", "Clean starting point", true});
+        presets.add({"Init", "Utility", "Clean starting point", true, 0});
 
         // 2. Ambient Textures
-        presets.add({"Ambient Haze", "Ambient", "Slow evolving pads with heavy diffusion", true});
-        presets.add({"Glacial Drift", "Ambient", "Ice-cold granular clouds", true});
-        presets.add({"Cathedral Shimmer", "Ambient", "Massive reverb tails with pitch-shifted grains", true});
-        presets.add({"Dark Matter", "Ambient", "Deep, ominous atmospheric bed", true});
+        presets.add({"Ambient Haze", "Ambient", "Slow evolving pads with heavy diffusion", true, 0});
+        presets.add({"Glacial Drift", "Ambient", "Ice-cold granular clouds", true, 0});
+        presets.add({"Cathedral Shimmer", "Ambient", "Massive reverb tails with pitch-shifted grains", true, 0});
+        presets.add({"Dark Matter", "Ambient", "Deep, ominous atmospheric bed", true, 0});
 
         // 3. Rhythmic / Sequenced
-        presets.add({"Mosaic Sequence", "Rhythmic", "Tight 16th-note granular patterns", true});
-        presets.add({"Arp Weaver", "Rhythmic", "Arpeggiated grain clouds", true});
-        presets.add({"Grid Lock", "Rhythmic", "Quantized sync to host tempo", true});
-        presets.add({"Stutter Edit", "Rhythmic", "Glitchy rhythmic chopping", true});
+        presets.add({"Mosaic Sequence", "Rhythmic", "Tight 16th-note granular patterns", true, 0});
+        presets.add({"Arp Weaver", "Rhythmic", "Arpeggiated grain clouds", true, 0});
+        presets.add({"Grid Lock", "Rhythmic", "Quantized sync to host tempo", true, 0});
+        presets.add({"Stutter Edit", "Rhythmic", "Glitchy rhythmic chopping", true, 0});
 
         // 4. Experimental / Sound Design
-        presets.add({"Tunnel Vision", "Experimental", "Deep recursive feedback tunnels", true});
-        presets.add({"Glitch Storm", "Experimental", "Chaotic spray with high jitter", true});
-        presets.add({"Spectral Smear", "Experimental", "Frozen spectral blur", true});
-        presets.add({"Strum Field", "Experimental", "Strummed grain clusters", true});
+        presets.add({"Tunnel Vision", "Experimental", "Deep recursive feedback tunnels", true, 0});
+        presets.add({"Glitch Storm", "Experimental", "Chaotic spray with high jitter", true, 0});
+        presets.add({"Spectral Smear", "Experimental", "Frozen spectral blur", true, 0});
+        presets.add({"Strum Field", "Experimental", "Strummed grain clusters", true, 0});
 
         // 5. Creative Effects
-        presets.add({"Reverse Cosmos", "Creative", "Backwards grain probability maxed", true});
-        presets.add({"Space Guitar", "Creative", "Ambient guitar-style swells", true});
-        presets.add({"Vinyl Dust", "Creative", "Lo-fi texture with wow/flutter", true});
+        presets.add({"Reverse Cosmos", "Creative", "Backwards grain probability maxed", true, 0});
+        presets.add({"Space Guitar", "Creative", "Ambient guitar-style swells", true, 0});
+        presets.add({"Vinyl Dust", "Creative", "Lo-fi texture with wow/flutter", true, 0});
 
         return presets;
     }
@@ -307,7 +340,7 @@ private:
             {"MOD_RATE", 0.15f}, {"MOD_DEPTH", 0.3f}, {"RESONANCE", 0.2f}, {"PITCH_DRIFT", 0.4f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 120.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.8f}, {"SPRAY", 0.6f}, {"SPREAD", 0.8f},
-            {"PITCH_JITTER", 0.15f}, {"WINDOW_TYPE", 5.0f}, {"REV_PROB", 0.1f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 5.0f}, {"REV_PROB", 0.1f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.9f},
             {"REVERB_MODE", 3.0f}, {"LOOP_FADE", 0.8f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -324,7 +357,7 @@ private:
             {"MOD_RATE", 0.08f}, {"MOD_DEPTH", 0.4f}, {"RESONANCE", 0.15f}, {"PITCH_DRIFT", 0.5f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 60.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.7f}, {"SPRAY", 0.4f}, {"SPREAD", 0.9f},
-            {"PITCH_JITTER", 0.1f}, {"WINDOW_TYPE", 6.0f}, {"REV_PROB", 0.05f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 6.0f}, {"REV_PROB", 0.05f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.85f},
             {"REVERB_MODE", 3.0f}, {"LOOP_FADE", 0.9f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -341,7 +374,7 @@ private:
             {"MOD_RATE", 0.2f}, {"MOD_DEPTH", 0.5f}, {"RESONANCE", 0.4f}, {"PITCH_DRIFT", 0.6f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 120.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.75f}, {"SPRAY", 0.7f}, {"SPREAD", 1.0f},
-            {"PITCH_JITTER", 0.3f}, {"WINDOW_TYPE", 7.0f}, {"REV_PROB", 0.2f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 7.0f}, {"REV_PROB", 0.2f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 1.0f},
             {"REVERB_MODE", 3.0f}, {"LOOP_FADE", 0.7f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -357,7 +390,7 @@ private:
             {"MOD_RATE", 0.1f}, {"MOD_DEPTH", 0.2f}, {"RESONANCE", 0.6f}, {"PITCH_DRIFT", 0.3f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 80.0f}, {"FREEZE", 1.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.6f}, {"SPRAY", 0.3f}, {"SPREAD", 0.4f},
-            {"PITCH_JITTER", 0.05f}, {"WINDOW_TYPE", 8.0f}, {"REV_PROB", 0.0f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 8.0f}, {"REV_PROB", 0.0f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.7f},
             {"REVERB_MODE", 1.0f}, {"LOOP_FADE", 1.0f}, {"KILL_DRY", 1.0f}, {"TRAILS", 1.0f},
@@ -389,7 +422,7 @@ private:
             {"MOD_RATE", 4.0f}, {"MOD_DEPTH", 0.6f}, {"RESONANCE", 0.4f}, {"PITCH_DRIFT", 0.3f},
             {"SNAP_STRENGTH", 0.8f}, {"TEMPO_MODE", 1.0f}, {"BPM", 140.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 3.0f}, {"GAIN", 0.85f}, {"SPRAY", 0.5f}, {"SPREAD", 0.6f},
-            {"PITCH_JITTER", 0.4f}, {"WINDOW_TYPE", 0.0f}, {"REV_PROB", 0.3f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 0.0f}, {"REV_PROB", 0.3f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 1.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.9f},
             {"REVERB_MODE", 1.0f}, {"LOOP_FADE", 0.6f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -421,7 +454,7 @@ private:
             {"MOD_RATE", 20.0f}, {"MOD_DEPTH", 0.8f}, {"RESONANCE", 0.7f}, {"PITCH_DRIFT", 0.5f},
             {"SNAP_STRENGTH", 0.3f}, {"TEMPO_MODE", 0.0f}, {"BPM", 160.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 4.0f}, {"GAIN", 1.0f}, {"SPRAY", 0.8f}, {"SPREAD", 0.4f},
-            {"PITCH_JITTER", 0.6f}, {"WINDOW_TYPE", 9.0f}, {"REV_PROB", 0.5f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 9.0f}, {"REV_PROB", 0.5f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.9f},
             {"REVERB_MODE", 0.0f}, {"LOOP_FADE", 0.1f}, {"KILL_DRY", 0.0f}, {"TRAILS", 0.0f},
@@ -437,7 +470,7 @@ private:
             {"MOD_RATE", 0.3f}, {"MOD_DEPTH", 0.4f}, {"RESONANCE", 0.8f}, {"PITCH_DRIFT", 0.2f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 100.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.7f}, {"SPRAY", 0.3f}, {"SPREAD", 0.7f},
-            {"PITCH_JITTER", 0.1f}, {"WINDOW_TYPE", 4.0f}, {"REV_PROB", 0.15f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 4.0f}, {"REV_PROB", 0.15f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.95f},
             {"REVERB_MODE", 2.0f}, {"LOOP_FADE", 0.95f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -453,7 +486,7 @@ private:
             {"MOD_RATE", 15.0f}, {"MOD_DEPTH", 1.0f}, {"RESONANCE", 0.9f}, {"PITCH_DRIFT", 0.8f},
             {"SNAP_STRENGTH", 0.1f}, {"TEMPO_MODE", 0.0f}, {"BPM", 180.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 4.0f}, {"GAIN", 0.8f}, {"SPRAY", 1.0f}, {"SPREAD", 0.8f},
-            {"PITCH_JITTER", 1.0f}, {"WINDOW_TYPE", 9.0f}, {"REV_PROB", 0.8f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 9.0f}, {"REV_PROB", 0.8f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 1.0f},
             {"REVERB_MODE", 0.0f}, {"LOOP_FADE", 0.2f}, {"KILL_DRY", 0.0f}, {"TRAILS", 0.0f},
@@ -469,7 +502,7 @@ private:
             {"MOD_RATE", 0.2f}, {"MOD_DEPTH", 0.3f}, {"RESONANCE", 0.2f}, {"PITCH_DRIFT", 0.7f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 70.0f}, {"FREEZE", 1.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.6f}, {"SPRAY", 0.5f}, {"SPREAD", 0.5f},
-            {"PITCH_JITTER", 0.2f}, {"WINDOW_TYPE", 7.0f}, {"REV_PROB", 0.1f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 7.0f}, {"REV_PROB", 0.1f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.8f},
             {"REVERB_MODE", 2.0f}, {"LOOP_FADE", 0.9f}, {"KILL_DRY", 1.0f}, {"TRAILS", 1.0f},
@@ -485,7 +518,7 @@ private:
             {"MOD_RATE", 2.5f}, {"MOD_DEPTH", 0.5f}, {"RESONANCE", 0.3f}, {"PITCH_DRIFT", 0.2f},
             {"SNAP_STRENGTH", 0.6f}, {"TEMPO_MODE", 1.0f}, {"BPM", 110.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 3.0f}, {"GAIN", 0.85f}, {"SPRAY", 0.4f}, {"SPREAD", 0.7f},
-            {"PITCH_JITTER", 0.3f}, {"WINDOW_TYPE", 0.0f}, {"REV_PROB", 0.0f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 0.0f}, {"REV_PROB", 0.0f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 1.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.8f},
             {"REVERB_MODE", 1.0f}, {"LOOP_FADE", 0.7f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -501,7 +534,7 @@ private:
             {"MOD_RATE", 0.5f}, {"MOD_DEPTH", 0.4f}, {"RESONANCE", 0.3f}, {"PITCH_DRIFT", 0.4f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 120.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.8f}, {"SPRAY", 0.5f}, {"SPREAD", 0.6f},
-            {"PITCH_JITTER", 0.2f}, {"WINDOW_TYPE", 5.0f}, {"REV_PROB", 1.0f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 5.0f}, {"REV_PROB", 1.0f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 1.0f}, {"MASTER_WET_VOL", 0.9f},
             {"REVERB_MODE", 2.0f}, {"LOOP_FADE", 0.8f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -517,7 +550,7 @@ private:
             {"MOD_RATE", 0.1f}, {"MOD_DEPTH", 0.2f}, {"RESONANCE", 0.15f}, {"PITCH_DRIFT", 0.3f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 90.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.75f}, {"SPRAY", 0.3f}, {"SPREAD", 0.7f},
-            {"PITCH_JITTER", 0.1f}, {"WINDOW_TYPE", 5.0f}, {"REV_PROB", 0.05f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 5.0f}, {"REV_PROB", 0.05f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.85f},
             {"REVERB_MODE", 3.0f}, {"LOOP_FADE", 0.85f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},
@@ -533,7 +566,7 @@ private:
             {"MOD_RATE", 0.8f}, {"MOD_DEPTH", 0.6f}, {"RESONANCE", 0.25f}, {"PITCH_DRIFT", 0.5f},
             {"SNAP_STRENGTH", 0.0f}, {"TEMPO_MODE", 0.0f}, {"BPM", 100.0f}, {"FREEZE", 0.0f},
             {"SUBDIV", 2.0f}, {"GAIN", 0.7f}, {"SPRAY", 0.6f}, {"SPREAD", 0.4f},
-            {"PITCH_JITTER", 0.25f}, {"WINDOW_TYPE", 8.0f}, {"REV_PROB", 0.1f},
+            {"PITCH_JITTER", 0.0f}, {"WINDOW_TYPE", 8.0f}, {"REV_PROB", 0.1f},
             {"LOOPER_MODE", 1.0f}, {"LOOPER_REC", 0.0f}, {"LOOPER_ODUB", 0.0f},
             {"LOOPER_QUANT", 0.0f}, {"LOOPER_REV", 0.0f}, {"MASTER_WET_VOL", 0.7f},
             {"REVERB_MODE", 0.0f}, {"LOOP_FADE", 0.6f}, {"KILL_DRY", 0.0f}, {"TRAILS", 1.0f},

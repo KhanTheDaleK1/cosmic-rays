@@ -58,6 +58,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     GranularEngine& getGranularEngine() { return granularEngine; }
+    void randomizeParameters(); // Added for dice feature
     void setTestRiffEnabled(bool on) noexcept { testRiffEnabled_.store(on, std::memory_order_relaxed); }
     bool isTestRiffEnabled() const noexcept { return testRiffEnabled_.load(std::memory_order_relaxed); }
 

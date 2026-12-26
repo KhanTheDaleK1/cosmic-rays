@@ -352,9 +352,9 @@ HelpComponent::HelpComponent(const juce::String& version) {
         "- SPREAD: Spatializes grains across field.\n"
         "- JITTER: Random pitch offsets.\n"
         "- REV PROB: Reverse grain probability.\n\n"
-        "=== SUPPORT & GUMROAD TIP JAR ===\n"
+        "=== BUY MY SON A COFFEE (PWYW) ===\n"
         "Love Cosmic Rays? Support further development:\n"
-        "https://gumroad.com/l/cosmic-rays (Tip Jar)\n"
+        "https://ko-fi.com/verygooddesigns\n"
         "====================================================";
     textEditor.setText(manual);
 }
@@ -390,6 +390,7 @@ UpdateOverlayComponent::UpdateOverlayComponent() : juce::Thread("UpdaterThread")
     installButton.onClick = [this]() {
         installButton.setEnabled(false);
         statusLabel.setText("Downloading...", juce::dontSendNotification);
+        archiveRequested.store(keepOldButton.getToggleState(), std::memory_order_relaxed);
         startThread();
     };
 
@@ -399,6 +400,7 @@ UpdateOverlayComponent::UpdateOverlayComponent() : juce::Thread("UpdaterThread")
 }
 
 UpdateOverlayComponent::~UpdateOverlayComponent() {
+    aliveFlag->store(false, std::memory_order_release);
     stopThread(2000);
 }
 
@@ -409,7 +411,7 @@ void UpdateOverlayComponent::setLatestVersion(const juce::String& version) {
     installButton.setEnabled(true);
     
 #if JUCE_MAC
-    juce::String assetName = "CosmicRays-macOS.zip";
+    juce::String assetName = "CosmicRays-macOS.pkg";
 #elif JUCE_WINDOWS
     juce::String assetName = "CosmicRays-Windows.exe";
 #else
@@ -458,10 +460,11 @@ void UpdateOverlayComponent::archiveCurrentVersion() {
 }
 
 void UpdateOverlayComponent::run() {
-    if (keepOldButton.getToggleState()) {
+    if (archiveRequested.load(std::memory_order_relaxed)) {
         archiveCurrentVersion();
     }
 
+    auto alive = aliveFlag;
     juce::URL url(downloadUrl);
     juce::File tempFile = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(url.getFileName());
 
@@ -469,11 +472,49 @@ void UpdateOverlayComponent::run() {
                                                                                                       .withConnectionTimeoutMs(10000)));
     if (stream != nullptr) {
         juce::FileOutputStream out(tempFile);
+        if (!out.openedOk()) {
+            juce::MessageManager::callAsync([this, alive]() {
+                if (!alive->load(std::memory_order_acquire))
+                    return;
+                statusLabel.setText("Failed to write installer file!", juce::dontSendNotification);
+                installButton.setEnabled(true);
+            });
+            return;
+        }
         out.setPosition(0);
         out.truncate();
         out.writeFromInputStream(*stream, -1);
+        out.flush();
 
-        juce::MessageManager::callAsync([this, tempFile]() {
+#if JUCE_MAC
+        juce::MessageManager::callAsync([this, alive]() {
+            if (!alive->load(std::memory_order_acquire))
+                return;
+            statusLabel.setText("Installing to /Library/Audio/Plug-Ins & /Applications...", juce::dontSendNotification);
+        });
+
+        juce::String pkgPath = tempFile.getFullPathName().replace("'", "'\\''");
+        juce::String script = "do shell script \"/usr/sbin/installer -pkg '" + pkgPath + "' -target /\" with administrator privileges";
+        juce::ChildProcess proc;
+        bool installed = proc.start(juce::StringArray{ "/usr/bin/osascript", "-e", script })
+                      && proc.waitForProcessToFinish(120000)
+                      && proc.getExitCode() == 0;
+
+        juce::MessageManager::callAsync([this, alive, tempFile, installed]() {
+            if (!alive->load(std::memory_order_acquire))
+                return;
+            if (installed) {
+                statusLabel.setText("Update installed! RELAUNCH YOUR DAW to load the new version.", juce::dontSendNotification);
+            } else {
+                statusLabel.setText("Opening installer... RELAUNCH DAW AFTER INSTALL!", juce::dontSendNotification);
+                tempFile.startAsProcess();
+                installButton.setEnabled(true);
+            }
+        });
+#else
+        juce::MessageManager::callAsync([this, alive, tempFile]() {
+            if (!alive->load(std::memory_order_acquire))
+                return;
             if (tempFile.hasFileExtension("zip")) {
                 statusLabel.setText("Downloaded! Open CosmicRays-macOS.zip -> Install_macOS.command", juce::dontSendNotification);
                 tempFile.revealToUser();
@@ -482,8 +523,11 @@ void UpdateOverlayComponent::run() {
                 tempFile.startAsProcess();
             }
         });
+#endif
     } else {
-        juce::MessageManager::callAsync([this]() {
+        juce::MessageManager::callAsync([this, alive]() {
+            if (!alive->load(std::memory_order_acquire))
+                return;
             statusLabel.setText("Download Failed!", juce::dontSendNotification);
             installButton.setEnabled(true);
         });
@@ -626,7 +670,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     setupKnob (filterSlider, filterLabel, "Filter");
     setupKnob (spaceSlider, spaceLabel, "Space");
     setupKnob (mixSlider, mixLabel, "Mix");
-    setupKnob (loopLevelSlider, loopLevelLabel, "Loop");
+    setupKnob (loopLevelSlider, loopLevelLabel, "Loop Lvl");
     setupKnob (gainSlider, gainLabel, "Gain");
     setupKnob (modRateSlider, modRateLabel, "Rate");
     setupKnob (modDepthSlider, modDepthLabel, "Depth");
@@ -634,6 +678,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     setupKnob (spreadSlider, spreadLabel, "Spread");
     setupKnob (jitterSlider, jitterLabel, "Jitter");
     setupKnob (revProbSlider, revProbLabel, "RevProb");
+    setupKnob (resonanceSlider, resonanceLabel, "Res");
 
     addAndMakeVisible (windowTypeBox); windowTypeBox.addItemList ({"SINE", "TRI", "SAW", "SQUARE", "RAND", "HANN", "HAMMING", "GAUSS", "RECT"}, 1);
     windowTypeBox.setLookAndFeel(&customLookAndFeel);
@@ -700,6 +745,11 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     testRiffButton.setLookAndFeel(&customLookAndFeel);
     testRiffButton.setTooltip("Built-in Test Riff: generates a clean arpeggio so scopes and grains react without an interface");
     testRiffButton.onClick = [this]() { audioProcessor.setTestRiffEnabled(testRiffButton.getToggleState()); };
+
+    addAndMakeVisible(diceButton); diceButton.setButtonText("RAND");
+    diceButton.setLookAndFeel(&customLookAndFeel);
+    diceButton.setTooltip("Randomize: scatters grain spray, spread, and activity within safe musical ranges");
+    diceButton.onClick = [this]() { audioProcessor.randomizeParameters(); };
 
     addAndMakeVisible (panicButton); panicButton.setButtonText ("CLEAR");
     panicButton.setLookAndFeel(&customLookAndFeel);
@@ -798,6 +848,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     spreadAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "SPREAD", spreadSlider);
     jitterAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "PITCH_JITTER", jitterSlider);
     revProbAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "REV_PROB", revProbSlider);
+    resonanceAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (audioProcessor.apvts, "RESONANCE", resonanceSlider);
     windowTypeAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (audioProcessor.apvts, "WINDOW_TYPE", windowTypeBox);
     algoAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (audioProcessor.apvts, "ALGO", algoBox);
     looperModeAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (audioProcessor.apvts, "LOOPER_MODE", looperModeBox);
@@ -861,7 +912,7 @@ bool CosmicRaysAudioProcessorEditor::keyPressed (const juce::KeyPress& key) {
 void CosmicRaysAudioProcessorEditor::modifierKeysChanged (const juce::ModifierKeys& modifiers) {
     isFineMode = modifiers.isShiftDown();
     for (auto* s : {&activitySlider, &repeatsSlider, &filterSlider, &spaceSlider, &mixSlider, &loopLevelSlider, &gainSlider,
-                    &modRateSlider, &modDepthSlider, &spraySlider, &spreadSlider, &jitterSlider, &revProbSlider}) {
+                    &modRateSlider, &modDepthSlider, &spraySlider, &spreadSlider, &jitterSlider, &revProbSlider, &resonanceSlider}) {
         s->setMouseDragSensitivity(isFineMode ? 600 : 250);
     }
     updateLabels();
@@ -925,50 +976,58 @@ void FilterVisualizer::paint(juce::Graphics& g) {
     for (float x = inner.getX(); x < inner.getRight(); x += inner.getWidth()/8.0f) g.drawVerticalLine((int)x, inner.getY(), inner.getBottom());
     for (float y = inner.getY(); y < inner.getBottom(); y += inner.getHeight()/8.0f) g.drawHorizontalLine((int)y, inner.getX(), inner.getRight());
     
-#if ENABLE_ENHANCED_VISUALIZERS
-    // 1. Live Spectrum Analyzer - Responsive to TOTAL OUTPUT audio
-    g.setColour(C::phosphorGreen.withAlpha(0.25f));
-    juce::Random r;
-    juce::Path spectrum;
-    
     float filterKnob = audioProcessor.apvts.getRawParameterValue("FILTER")->load();
     float resonance = audioProcessor.apvts.getRawParameterValue("RESONANCE")->load();
-    
-    // Get actual total output peak from engine
-    float outputPeak = audioProcessor.getGranularEngine().getOutputFollower();
-    
-    // Smooth and ARTIFICIALLY BOOST for display (log-style scaling)
-    smoothedPeak = smoothedPeak * 0.7f + outputPeak * 0.3f;
-    
-    // Use square root to bring up low levels visually (Display Gain)
-    float visualGain = std::sqrt(smoothedPeak); 
 
-    spectrum.startNewSubPath(inner.getX(), inner.getBottom());
-    for (float x = 0; x < inner.getWidth(); x += 2.0f) {
-        float freq = x / inner.getWidth();
-        
-        // Base energy distribution driven by BOOSTED output level
-        float baseAmp = std::pow(1.0f - freq, 1.2f) * inner.getHeight() * 1.5f * visualGain;
-        
-        // --- APPLY FILTER EFFECT TO SPECTRUM ---
-        float attenuation = 1.0f;
-        if (freq > filterKnob) {
-            attenuation = std::exp(-5.0f * (freq - filterKnob)); 
+#if ENABLE_ENHANCED_VISUALIZERS
+    // 1. Live 512-pt Hann-windowed FFT Spectrum Analyzer from real output audio
+    const auto& vs = audioProcessor.getGranularEngine().getVisualizerState();
+    const int bufSize = static_cast<int>(vs.scopeBuffer.size());
+    if (bufSize >= fftSize) {
+        const int startIdx = vs.scopeWriteIdx;
+        fftData.fill(0.0f);
+        for (int i = 0; i < fftSize; ++i) {
+            const float s = vs.scopeBuffer[static_cast<size_t>((startIdx + i) % bufSize)];
+            fftData[static_cast<size_t>(i)] = std::isfinite(s) ? s : 0.0f;
         }
-        
-        float resBoost = 0.0f;
-        float distanceToCutoff = std::abs(freq - filterKnob);
-        if (distanceToCutoff < 0.05f) {
-            resBoost = (1.0f - (distanceToCutoff / 0.05f)) * resonance * 35.0f * visualGain;
+        hannWindow.multiplyWithWindowingTable(fftData.data(), fftSize);
+        fft.performFrequencyOnlyForwardTransform(fftData.data());
+
+        const double sr = audioProcessor.getSampleRate() > 1000.0 ? audioProcessor.getSampleRate() : 44100.0;
+        const int numBins = fftSize / 2;
+        constexpr float minDb = -72.0f;
+        constexpr float maxDb = 0.0f;
+
+        for (int b = 1; b < numBins; ++b) {
+            const float mag = fftData[static_cast<size_t>(b)] / (static_cast<float>(fftSize) * 0.25f);
+            const float db = juce::Decibels::gainToDecibels(mag, minDb);
+            const float norm = juce::jlimit(0.0f, 1.0f, (db - minDb) / (maxDb - minDb));
+            const float prev = smoothedBins[static_cast<size_t>(b)];
+            const float coeff = (norm > prev) ? 0.45f : 0.15f;
+            smoothedBins[static_cast<size_t>(b)] = prev + coeff * (norm - prev);
         }
-        
-        float jitter = r.nextFloat() * 15.0f * (0.3f + visualGain);
-        float amp = (baseAmp * attenuation) + resBoost + jitter;
-        
-        spectrum.lineTo(inner.getX() + x, inner.getBottom() - juce::jlimit(0.0f, inner.getHeight(), amp));
+
+        juce::Path spectrum;
+        spectrum.startNewSubPath(inner.getX(), inner.getBottom());
+        for (float x = 0.0f; x <= inner.getWidth(); x += 2.0f) {
+            const float normX = x / inner.getWidth();
+            const float freqHz = 20.0f * std::pow(1000.0f, normX); // 20 Hz .. 20 kHz log scale matching FILTER
+            const float binF = static_cast<float>(freqHz * fftSize / sr);
+            const int b0 = juce::jlimit(1, numBins - 2, static_cast<int>(binF));
+            const float frac = juce::jlimit(0.0f, 1.0f, binF - static_cast<float>(b0));
+            const float level = smoothedBins[static_cast<size_t>(b0)] * (1.0f - frac)
+                              + smoothedBins[static_cast<size_t>(b0 + 1)] * frac;
+            const float y = inner.getBottom() - level * inner.getHeight();
+            spectrum.lineTo(inner.getX() + x, juce::jlimit(inner.getY(), inner.getBottom(), y));
+        }
+        spectrum.lineTo(inner.getRight(), inner.getBottom());
+        spectrum.closeSubPath();
+
+        g.setColour(C::phosphorGreen.withAlpha(0.22f));
+        g.fillPath(spectrum);
+        g.setColour(C::phosphorGreen.withAlpha(0.55f));
+        g.strokePath(spectrum, juce::PathStrokeType(1.0f));
     }
-    spectrum.lineTo(inner.getRight(), inner.getBottom());
-    g.fillPath(spectrum);
 #endif
 
     juce::Path p; p.startNewSubPath(inner.getX(), inner.getCentreY());
@@ -1010,46 +1069,42 @@ void PitchVisualizer::paint(juce::Graphics& g) {
     for (float y = inner.getY(); y < inner.getBottom(); y += inner.getHeight()/8.0f) g.drawHorizontalLine((int)y, inner.getX(), inner.getRight());
     
 #if ENABLE_ENHANCED_VISUALIZERS
-    // Octave markers for better reading
+    // Octave markers (+2 / 0 / -2 octaves at +/- 0.35 * H -> 0.175 * H per octave)
     g.setColour(C::phosphorGreen.withAlpha(0.2f));
     g.setFont(juce::FontOptions ("Courier", 9.0f, juce::Font::plain));
     float octHeights[] = { 0.15f, 0.5f, 0.85f };
     juce::String octLabels[] = { "+2", "0", "-2" };
+    float octLabelX[] = { 24.0f, 10.0f, 24.0f };
     for (int i = 0; i < 3; ++i) {
         float y = inner.getY() + (inner.getHeight() * octHeights[i]);
         g.drawHorizontalLine((int)y, inner.getX(), inner.getRight());
-        g.drawText(octLabels[i], inner.getX() + 5, (int)y - 10, 20, 10, juce::Justification::left);
+        g.drawText(octLabels[i], inner.getX() + octLabelX[i], (int)y - 10, 22, 10, juce::Justification::left);
     }
+    g.setColour(C::phosphorGreen.withAlpha(0.14f));
+    g.drawVerticalLine((int)inner.getCentreX(), inner.getY(), inner.getBottom());
 #endif
 
     float midY = inner.getCentreY();
     auto& engine = audioProcessor.getGranularEngine();
-    auto& grains = engine.getGrains();
-    auto& buffer = engine.getDelayBuffer();
-    int numSamples = buffer.getNumSamples();
-    
-    int activeCount = 0;
-    if (numSamples > 0) {
-        for (auto& grain : grains) {
-            if (grain.active) {
-                float octave = std::log2(juce::jmax(0.01f, grain.currentSpeed));
-                // X position based on actual buffer size
-                float xNorm = grain.currentPos / (float)numSamples;
-                float x = inner.getX() + xNorm * inner.getWidth();
-                
-                // Wrap X inside the circular scope display
-                while (x > inner.getRight()) x -= inner.getWidth();
-                while (x < inner.getX()) x += inner.getWidth();
-                
-                // Y position scaled to fit +/- 3 octaves comfortably
-                float y = midY - (octave * inner.getHeight() * 0.15f);
-                float alpha = 1.0f - (grain.age / grain.length);
-                
-                g.setColour(C::phosphorGreen.withAlpha(alpha));
-                g.fillEllipse(x - 3, y - 3, 6, 6);
-                activeCount++;
-            }
-        }
+    std::array<GranularEngine::GrainSnapshot, MAX_GRAINS> snaps {};
+    const int activeCount = engine.getGrainSnapshots(snaps);
+
+    for (int i = 0; i < activeCount; ++i) {
+        const auto& s = snaps[static_cast<size_t>(i)];
+        const float octave = std::log2(juce::jmax(0.01f, s.speed));
+        // X = Stereo Pan (0.0 L .. 1.0 R), Y = Pitch (-2..+2 octaves aligned to 0.175 * H/oct)
+        const float x = inner.getX() + juce::jlimit(0.0f, 1.0f, s.pan) * inner.getWidth();
+        const float y = juce::jlimit(inner.getY() + 4.0f, inner.getBottom() - 4.0f,
+                                     midY - (octave * inner.getHeight() * 0.175f));
+        const float env = std::sin(s.ageNorm * juce::MathConstants<float>::pi);
+        const float alpha = 0.28f + 0.72f * env;
+        const float rad = 2.4f + 2.0f * env;
+        const juce::Colour col = s.reverse ? juce::Colour(0xfff59e0b) : C::phosphorGreen;
+
+        g.setColour(col.withAlpha(alpha * 0.28f));
+        g.fillEllipse(x - rad * 1.7f, y - rad * 1.7f, rad * 3.4f, rad * 3.4f);
+        g.setColour(col.withAlpha(alpha));
+        g.fillEllipse(x - rad, y - rad, rad * 2.0f, rad * 2.0f);
     }
 
     g.setColour(juce::Colours::white);
@@ -1322,31 +1377,6 @@ void CosmicRaysAudioProcessorEditor::updateLabels() {
     algoLabel.setText("ALGO", juce::dontSendNotification);
 }
 
-static void drawTastefulCracks(juce::Graphics& g, juce::Rectangle<float> bounds) {
-    juce::Random r(12345);
-    g.setColour(juce::Colours::black.withAlpha(0.3f));
-    for (int i = 0; i < 8; ++i) {
-        float x = r.nextFloat() * bounds.getWidth();
-        float y = r.nextFloat() * bounds.getHeight();
-        float len = 25.0f + r.nextFloat() * 70.0f;
-        float ang = r.nextFloat() * juce::MathConstants<float>::twoPi;
-        juce::Path crack;
-        crack.startNewSubPath(x, y);
-        float curX = x, curY = y;
-        for (int j = 0; j < 10; ++j) {
-            curX += std::cos(ang) * (len/10.0f) + (r.nextFloat() - 0.5f) * 10.0f;
-            curY += std::sin(ang) * (len/10.0f) + (r.nextFloat() - 0.5f) * 10.0f;
-            crack.lineTo(curX, curY);
-        }
-        g.strokePath(crack, juce::PathStrokeType(1.0f));
-    }
-    g.setColour(juce::Colours::white.withAlpha(0.08f));
-    for (int i = 0; i < 20; ++i) {
-        float x = r.nextFloat() * bounds.getWidth();
-        float y = r.nextFloat() * bounds.getHeight();
-        g.drawLine(x, y, x + 15 + r.nextFloat() * 30, y + (r.nextFloat() - 0.5f) * 8, 0.6f);
-    }
-}
 
 void CosmicRaysAudioProcessorEditor::updatePresetList()
 {
@@ -1493,8 +1523,8 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
     g.drawText("BEAT", tapButton.getX(), tapButton.getY() - 10, tapButton.getWidth(), 9, juce::Justification::centred);
 
     auto recBounds = looperRecButton.getBounds();
-    g.drawText("OUT", recBounds.getX(), recBounds.getBottom() + 3, recBounds.getWidth(), 10, juce::Justification::centred);
-    g.drawText("IN", recBounds.getX(), recBounds.getY() - 14, recBounds.getWidth(), 10, juce::Justification::centred);
+    g.drawText("OUT", recBounds.getX(), recBounds.getBottom() + 2, recBounds.getWidth(), 10, juce::Justification::centred);
+    g.drawText("IN", recBounds.getX(), recBounds.getY() - 10, recBounds.getWidth(), 10, juce::Justification::centred);
 
     if (isFineMode) {
         g.setColour(C::appleBlue); g.setFont(juce::FontOptions ("Courier", 13.0f, juce::Font::bold));
@@ -1513,6 +1543,7 @@ void CosmicRaysAudioProcessorEditor::resized() {
     feedbackButton.setBounds(header.removeFromRight(40).removeFromTop(25).translated(0, 35));
     header.removeFromRight(5);
     testRiffButton.setBounds(header.removeFromRight(44).removeFromTop(25).translated(0, 35));
+    diceButton.setBounds(header.removeFromRight(44).removeFromTop(25).translated(0, 35));
     header.removeFromRight(5);
     updateButton.setBounds(header.removeFromRight(70).removeFromTop(25).translated(0, 35));
     
@@ -1604,8 +1635,8 @@ void CosmicRaysAudioProcessorEditor::resized() {
     looperBox.setBounds(footerLeft.reduced(5, 5));
     auto looperArea = looperBox.getBounds().reduced(8, 20);
     looperModeBox.setBounds (looperArea.removeFromLeft(70).reduced(0, 6));
-    looperRecButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 8));
-    looperOdubButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 8)); 
+    looperRecButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 10));
+    looperOdubButton.setBounds (looperArea.removeFromLeft(50).reduced(3, 10)); 
     
     // Stack Quant and Rev buttons to ensure readability
     auto toggleArea = looperArea;
@@ -1616,14 +1647,15 @@ void CosmicRaysAudioProcessorEditor::resized() {
     auto footerRight = footer;
     setupSliderInCol(gainSlider, gainLabel, footerRight.removeFromRight(64).reduced(2, 2));
     
-    // 6 modulation/grain knobs (48px each = 288px) leaving ~114px for KILL DRY / TRAILS / PANIC
-    const int smallKnobW = 48;
-    setupSliderInCol(spreadSlider,   spreadLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(spraySlider,    sprayLabel,    footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(revProbSlider,  revProbLabel,  footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(jitterSlider,   jitterLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(modDepthSlider, modDepthLabel, footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(modRateSlider,  modRateLabel,  footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    // 7 modulation/grain/filter knobs (42px each = 294px) leaving ~110px for KILL DRY / TRAILS / CLEAR
+    const int smallKnobW = 42;
+    setupSliderInCol(spreadSlider,    spreadLabel,    footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(spraySlider,     sprayLabel,     footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(revProbSlider,   revProbLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(jitterSlider,    jitterLabel,    footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(modDepthSlider,  modDepthLabel,  footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(modRateSlider,   modRateLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+    setupSliderInCol(resonanceSlider, resonanceLabel, footerRight.removeFromRight(smallKnobW).reduced(1, 8));
     
     auto globalRow = footerRight.reduced(4, 6);
     const int rowH = globalRow.getHeight() / 3;
