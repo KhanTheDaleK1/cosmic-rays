@@ -25,8 +25,8 @@ CPMAddPackage(
 )
 set(JUCE_BUILD_HELPER_TOOLS OFF CACHE BOOL "" FORCE)
 
-# --- Assets ---
-juce_add_binary_data(CosmicRaysData SOURCES assets/Logo.png)
+option(ENABLE_HARDENED_RUNTIME "Enable Hardened Runtime" ${APPLE})
+
 
 set(PLUGIN_SOURCES
     source/PluginProcessor.cpp
@@ -59,7 +59,7 @@ juce_add_plugin(CosmicRays
     PRODUCT_NAME "Cosmic Rays"
     BUNDLE_ID "com.verygood.cosmicrays"
     LV2URI "https://beechem.dev/cosmic-rays"
-    HARDENED_RUNTIME_ENABLED FALSE
+    HARDENED_RUNTIME_ENABLED ${ENABLE_HARDENED_RUNTIME}
 )
 
 target_sources(CosmicRays PRIVATE ${PLUGIN_SOURCES})
@@ -84,7 +84,6 @@ add_executable(EnginePanicTest
 )
 target_include_directories(EnginePanicTest PRIVATE source)
 target_link_libraries(EnginePanicTest PRIVATE
-    CosmicRaysData
     juce::juce_audio_processors
     juce::juce_audio_utils
     juce::juce_gui_extra
@@ -137,7 +136,6 @@ if(NOT IOS)
 endif()
 
 target_link_libraries(GranularEngineTests PRIVATE
-    CosmicRaysData
     juce::juce_audio_processors
     juce::juce_audio_utils
     juce::juce_gui_extra
@@ -150,7 +148,6 @@ target_link_libraries(GranularEngineTests PRIVATE
 add_test(NAME GranularEngineTests COMMAND GranularEngineTests)
 
 target_link_libraries(PresetValidationTest PRIVATE
-    CosmicRaysData
     juce::juce_audio_processors
     juce::juce_audio_utils
     juce::juce_gui_extra
@@ -163,7 +160,6 @@ target_link_libraries(PresetValidationTest PRIVATE
 add_test(NAME PresetValidationTest COMMAND PresetValidationTest)
 
 target_link_libraries(MidiLearnTests PRIVATE
-    CosmicRaysData
     juce::juce_audio_processors
     juce::juce_audio_utils
     juce::juce_gui_extra
@@ -177,7 +173,6 @@ add_test(NAME MidiLearnTests COMMAND MidiLearnTests)
 endif() # NOT IOS
 
 target_link_libraries(CosmicRays PRIVATE
-    CosmicRaysData
     juce::juce_audio_utils juce::juce_audio_processors
     juce::juce_gui_extra juce::juce_gui_basics juce::juce_graphics
     juce::juce_events juce::juce_core juce::juce_dsp

@@ -1,6 +1,5 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "BinaryData.h"
 #include "PresetManager.h"
 
 // Platform-specific headers for memory usage reporting
@@ -761,7 +760,16 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     addAndMakeVisible(diceButton); diceButton.setButtonText("RAND");
     diceButton.setLookAndFeel(&customLookAndFeel);
     diceButton.setTooltip("Randomize: scatters grain spray, spread, and activity within safe musical ranges");
-    diceButton.onClick = [this]() { audioProcessor.randomizeParameters(); };
+    diceButton.onClick = [this]() {
+        auto presets = PresetManager::getFactoryPresets();
+        if (presets.size() > 0) {
+            juce::Random rng;
+            auto randomPreset = presets[rng.nextInt(presets.size())];
+            PresetManager::loadFactoryPreset(audioProcessor.apvts, randomPreset.name);
+            presetBox.setText(randomPreset.name, juce::sendNotification);
+        }
+        audioProcessor.randomizeParameters();
+    };
 
     addAndMakeVisible (panicButton); panicButton.setButtonText ("CLEAR");
     panicButton.setLookAndFeel(&customLookAndFeel);
@@ -875,7 +883,8 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     startTimerHz(30); 
     setSize (800, 600); 
     createPlasticTexture();
-    logoImage = juce::ImageCache::getFromMemory(BinaryData::Logo_png, BinaryData::Logo_pngSize);
+// Removed logo loading
+
     updateLabels();
     setWantsKeyboardFocus(true);
 }
