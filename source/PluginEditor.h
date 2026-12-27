@@ -179,7 +179,10 @@ private:
 
     void updatePresetList();
     juce::TextEditor presetSearchBox;
-    juce::ComboBox presetCategoryFilterBox;
+    // Category Tabs
+    juce::TextButton allCategoryButton, ambientCategoryButton, rhythmicCategoryButton, experimentalCategoryButton, creativeCategoryButton, utilityCategoryButton;
+    juce::String currentCategoryFilter = "All";
+    void setCategoryFilter(const juce::String& category);
     void filterPresetList();
 
     bool isFineMode = false;

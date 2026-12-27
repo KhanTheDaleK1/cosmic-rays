@@ -633,8 +633,21 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     presetBox.setLookAndFeel(&customLookAndFeel);
     addAndMakeVisible(presetSearchBox);
     presetSearchBox.setLookAndFeel(&customLookAndFeel);
-    addAndMakeVisible(presetCategoryFilterBox);
-    presetCategoryFilterBox.setLookAndFeel(&customLookAndFeel);
+    
+    // Initialize Category Filter Tabs
+    auto setupCategoryTab = [this](juce::TextButton& btn, const juce::String& name) {
+        addAndMakeVisible(btn);
+        btn.setButtonText(name);
+        btn.setLookAndFeel(&customLookAndFeel);
+        btn.onClick = [this, name]() { setCategoryFilter(name); };
+    };
+    setupCategoryTab(allCategoryButton, "All");
+    setupCategoryTab(ambientCategoryButton, "Ambient");
+    setupCategoryTab(rhythmicCategoryButton, "Rhythmic");
+    setupCategoryTab(experimentalCategoryButton, "Experimental");
+    setupCategoryTab(creativeCategoryButton, "Creative");
+    setupCategoryTab(utilityCategoryButton, "Utility");
+
     addChildComponent(categoryBox); // Hidden; categories are grouped directly inside presetBox
 
     updatePresetList();
@@ -1403,21 +1416,29 @@ void CosmicRaysAudioProcessorEditor::updateLabels() {
 
 void CosmicRaysAudioProcessorEditor::updatePresetList()
 {
-    presetCategoryFilterBox.clear(juce::dontSendNotification);
-    presetCategoryFilterBox.addItem("All Categories", 1);
-    presetCategoryFilterBox.addItem("Ambient", 2);
-    presetCategoryFilterBox.addItem("Rhythmic", 3);
-    presetCategoryFilterBox.addItem("Experimental", 4);
-    presetCategoryFilterBox.addItem("Creative", 5);
-    presetCategoryFilterBox.addItem("Utility", 6);
-    presetCategoryFilterBox.setSelectedId(1, juce::dontSendNotification);
-
     addAndMakeVisible(presetSearchBox);
     presetSearchBox.setTextToShowWhenEmpty("Search presets...", juce::Colours::grey);
     presetSearchBox.onTextChange = [this]() { filterPresetList(); };
 
-    addAndMakeVisible(presetCategoryFilterBox);
-    presetCategoryFilterBox.onChange = [this]() { filterPresetList(); };
+    setCategoryFilter("All");
+}
+
+void CosmicRaysAudioProcessorEditor::setCategoryFilter(const juce::String& category)
+{
+    currentCategoryFilter = category;
+    
+    auto updateBtnState = [&](juce::TextButton& btn, const juce::String& catName) {
+        bool active = (currentCategoryFilter == catName);
+        btn.setToggleState(active, juce::dontSendNotification);
+        btn.setColour(juce::TextButton::buttonColourId, active ? juce::Colour(0xff963D97) : juce::Colour(0xff2b2840));
+    };
+    
+    updateBtnState(allCategoryButton, "All");
+    updateBtnState(ambientCategoryButton, "Ambient");
+    updateBtnState(rhythmicCategoryButton, "Rhythmic");
+    updateBtnState(experimentalCategoryButton, "Experimental");
+    updateBtnState(creativeCategoryButton, "Creative");
+    updateBtnState(utilityCategoryButton, "Utility");
 
     filterPresetList();
 }
@@ -1427,13 +1448,8 @@ void CosmicRaysAudioProcessorEditor::filterPresetList()
     presetBox.clear(juce::dontSendNotification);
     auto* menu = presetBox.getRootMenu();
     
-    juce::String catFilter = "";
-    int selId = presetCategoryFilterBox.getSelectedId();
-    if (selId == 2) catFilter = "Ambient";
-    else if (selId == 3) catFilter = "Rhythmic";
-    else if (selId == 4) catFilter = "Experimental";
-    else if (selId == 5) catFilter = "Creative";
-    else if (selId == 6) catFilter = "Utility";
+    juce::String catFilter = currentCategoryFilter;
+    if (catFilter == "All") catFilter = "";
 
     juce::String searchQuery = presetSearchBox.getText().trim();
     auto presets = PresetManager::searchAndFilterFactoryPresets(catFilter, searchQuery);
@@ -1614,10 +1630,18 @@ void CosmicRaysAudioProcessorEditor::resized() {
     
     undoButton.setBounds (utilityRow.removeFromLeft (52).reduced (2, 4));
     redoButton.setBounds (utilityRow.removeFromLeft (52).reduced (2, 4));
-    utilityRow.removeFromLeft(8);
-    presetSearchBox.setBounds (utilityRow.removeFromLeft (120).reduced (2, 4));
-    presetCategoryFilterBox.setBounds (utilityRow.removeFromLeft (110).reduced (2, 4));
-    presetBox.setBounds     (utilityRow.removeFromLeft (138).reduced (2, 4));
+    utilityRow.removeFromLeft(4);
+    presetSearchBox.setBounds (utilityRow.removeFromLeft (100).reduced (2, 4));
+    
+    // Category Tab Bar inside utilityRow
+    allCategoryButton.setBounds (utilityRow.removeFromLeft (32).reduced (1, 4));
+    ambientCategoryButton.setBounds (utilityRow.removeFromLeft (52).reduced (1, 4));
+    rhythmicCategoryButton.setBounds (utilityRow.removeFromLeft (56).reduced (1, 4));
+    experimentalCategoryButton.setBounds (utilityRow.removeFromLeft (78).reduced (1, 4));
+    creativeCategoryButton.setBounds (utilityRow.removeFromLeft (54).reduced (1, 4));
+    utilityCategoryButton.setBounds (utilityRow.removeFromLeft (46).reduced (1, 4));
+    
+    presetBox.setBounds     (utilityRow.removeFromLeft (110).reduced (2, 4));
     algoBox.setBounds       (utilityRow.removeFromLeft (134).reduced (2, 4));
     windowTypeBox.setBounds (utilityRow.removeFromLeft (90).reduced (2, 4));
     freezeButton.setBounds  (utilityRow.removeFromLeft (72).reduced (2, 4));
