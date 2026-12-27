@@ -3,52 +3,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cosmic Rays - Professional Granular Processor | Very Good Designs</title>
+    <title>Cosmic Rays - Ambient Granular Processor | Very Good Designs</title>
+    <meta name="description" content="Cosmic Rays is a free / Pay-What-You-Want stereo granular processor, micro-looper, and pitch-shifting delay plugin (AU, VST3, LV2, Standalone) inspired by the Hologram Microcosm for macOS, Windows, and Linux.">
+    <link rel="canonical" href="https://beechem.dev/very-good/cosmic-rays/">
     <link rel="stylesheet" href="../vg.css">
     <style>
-        header { background: #081018; border-bottom: 2px solid #00f2ff; padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+        header { background: #121008; border-bottom: 2px solid #c5b381; padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
         @media (max-width: 720px) {
-            header { flex-direction: column; gap: 1rem; padding: 1rem; }
-            .hero h2 { font-size: 1.8rem; }
-            .hero { padding: 2rem 1rem !important; }
+            header { flex-direction: column; padding: 1.5rem; gap: 1rem; }
+            .hero { padding: 3rem 1rem !important; }
         }
-        header h1 { margin: 0; font-size: 1.5rem; color: #00f2ff; font-family: monospace; }
+        header h1 { margin: 0; font-size: 1.5rem; color: #fde68a; font-family: monospace; }
         .hero { padding: 4rem 2rem; max-width: 900px; margin: 0 auto; text-align: center; }
-        .hero h2 { font-size: 2.5rem; color: #fff; margin-bottom: 1rem; }
-        .hero p { font-size: 1.2rem; color: #cbd5e1; line-height: 1.6; margin-bottom: 2rem; }
+        .hero h2 { font-size: 2.5rem; color: #ffffff; margin-bottom: 1rem; }
+        .hero p { font-size: 1.2rem; color: #e2e8f0; line-height: 1.6; margin-bottom: 2rem; }
         .hero img { max-width: 100%; height: auto; margin: 0 auto 2rem; border-radius: 8px; border: 1px solid #222933; }
         .zoomable { cursor: zoom-in; transition: transform 0.2s; }
         .zoomable:hover { transform: scale(1.02); }
-        .audio-player { background: #0c1622; border: 1px solid #00f2ff33; padding: 1.5rem; border-radius: 8px; margin: 2rem auto; max-width: 600px; }
-        .audio-player h4 { color: #00f2ff; margin-top: 0; margin-bottom: 1rem; font-family: monospace; }
-        audio { width: 100%; }
-        .cta-btn { background: #00f2ff; color: #000; padding: 0.8rem 2rem; font-size: 1.1rem; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s; min-width: 48px; min-height: 48px; }
-        .cta-btn:hover { background: #38bdf8; }
-        .specs { background: #081018; border: 1px solid #0e3b43; border-radius: 8px; padding: 2rem; max-width: 800px; margin: 2rem auto; text-align: left; }
-        .specs h3 { color: #00f2ff; margin-top: 0; }
-        .specs ul { color: #cbd5e1; padding-left: 1.5rem; line-height: 1.8; }
-        footer { text-align: center; padding: 3rem; color: #cbd5e1; font-size: 1rem; }
-        footer a { color: #00f2ff; padding: 10px; display: inline-block; min-width: 48px; min-height: 48px; }
-        .lightbox-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; z-index: 1000; cursor: zoom-out; }
-        .lightbox-overlay.active { display: flex; }
-        .lightbox-overlay img { max-width: 90vw; max-height: 90vh; border-radius: 4px; box-shadow: 0 0 30px rgba(0,242,255,0.3); }
+        .cta-btn { background: #c5b381; color: #121008; padding: 0.8rem 2rem; font-size: 1.1rem; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s; min-width: 48px; min-height: 48px; }
+        .cta-btn:hover { background: #e0d0a0; }
+        .specs { background: #121008; border: 1px solid #4a3d14; border-radius: 8px; padding: 2rem; max-width: 800px; margin: 2rem auto; text-align: left; color: #e2e8f0; }
+        .specs h3 { color: #fde68a; margin-top: 0; }
+        .specs ul { color: #e2e8f0; padding-left: 1.5rem; line-height: 1.8; }
+        footer { text-align: center; padding: 3rem; color: #e2e8f0; font-size: 1rem; }
+        footer a { color: #fde68a; padding: 10px; display: inline-block; min-width: 48px; min-height: 48px; }
+        .audio-player { background: #0a0805; border: 1px solid #4a3d14; padding: 1.5rem; border-radius: 6px; margin: 2rem 0; text-align: left; }
+        .audio-player h4 { margin: 0 0 1rem 0; color: #fde68a; font-family: monospace; display: flex; align-items: center; gap: 0.5rem; }
+        .audio-player audio { width: 100%; }
+        .lightbox-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .lightbox-overlay.active { opacity: 1; pointer-events: auto; }
+        .lightbox-overlay img { max-width: 90vw; max-height: 90vh; border-radius: 4px; border: 2px solid #c5b381; }
     </style>
 </head>
-<body>
+<body style="background:#080a0c; color:#cbd5e1;">
     <header>
-        <h1>💎 COSMIC RAYS</h1>
+        <h1>🟡 COSMIC RAYS</h1>
         <nav>
-            <a href="../index.html" style="color: #00f2ff; text-decoration: none;">&larr; Back to Hub</a>
+            <a href="../index.html" style="color: #fde68a; text-decoration: none; min-width: 48px; min-height: 48px; display: inline-flex; align-items: center;">&larr; Back to Hub</a>
         </nav>
     </header>
     <div class="hero" style="padding: 6rem 2rem;">
-        <h2>Professional Granular Processor</h2>
-        <img src="../assets/cosmic_rays.png?v=20261224b" alt="Cosmic Rays granular processor UI" class="zoomable">
-        <p>Turn any instrument or vocal into evolving ambient textures, shimmering delays, and layered phrase loops with GPU-accelerated Metal rendering and zero-latency DSP.</p>
+        <h2>Ambient Granular Processor &amp; Phrase Looper</h2>
+        <div style="width: 100%; padding-bottom: 10px; padding-right: 20px;">
+            <img src="../assets/cosmic_rays.png" alt="Cosmic Rays granular processor UI" class="zoomable" style="max-width: 100%; height: auto;">
+        </div>
+        <p style="color: #e2e8f0; font-size: 1.2rem; line-height: 1.6; margin-bottom: 2rem;">Turn any instrument or vocal into evolving ambient textures, shimmering granular delays, and lush atmospheric pads.</p>
         
         <div class="audio-player">
-            <h4>Live Demo: Granular Texture Scape</h4>
-            <audio controls preload="none">
+            <h4><span style="color:#c5b381;">●</span> Live Demo: Cosmic Granular Wet Stream</h4>
+            <audio controls preload="none" aria-label="Cosmic Rays demo audio">
                 <source src="../assets/audio/cosmic_rays_demo.mp3" type="audio/mpeg">
                 <div class="fallback">Your browser does not support the audio element.</div>
             </audio>
@@ -56,17 +59,17 @@
 
         <a href="https://ko-fi.com/verygooddesigns" class="cta-btn" target="_blank" rel="noopener">Get Cosmic Rays ($15) or Trio Bundle ($24)</a>
     </div>
-    <div class="specs" style="margin: 4rem auto;">
-        <h3>Engine Specs & Features</h3>
-        <ul>
-            <li><strong>Infinite Granular Cloud:</strong> Real-time grain generation with random pitch spray, cloud dispersion, and variable windowing.</li>
-            <li><strong>GPU Accelerated (Metal / OpenGL):</strong> Fluid 60fps waveform display and real-time scatter visualization.</li>
-            <li><strong>Multi-Format Plugin Suite:</strong> Native AU, VST3, LV2, and Standalone applications for macOS, Windows, and Linux.</li>
-            <li><strong>Pay-What-You-Want / Ko-fi:</strong> Free core downloads with optional support via Ko-fi.</li>
+    <div class="specs" style="margin: 4rem auto; color: #e2e8f0;">
+        <h3 style="color: #fde68a;">Hardware &amp; Plugin Architecture Specs</h3>
+        <ul style="color: #e2e8f0; padding-left: 1.5rem; line-height: 1.8;">
+            <li style="margin-bottom: 0.5rem;"><strong>Granular Cloud Engine:</strong> Real-time pitch shifting, grain cloud scattering, and infinite freeze.</li>
+            <li style="margin-bottom: 0.5rem;"><strong>Analog Filter Stage:</strong> Resonant low-pass and high-pass filtering with envelope following.</li>
+            <li style="margin-bottom: 0.5rem;"><strong>Hardware &amp; Software Formats:</strong> VST3, AU, Standalone, and Eurorack/Pedal companion firmware.</li>
+            <li style="margin-bottom: 0.5rem;"><strong>Pricing:</strong> Free &amp; Pay-What-You-Want ($0+) on Ko-fi, part of the $24 Trio Bundle.</li>
         </ul>
     </div>
     <footer>
-        &copy; Very Good Designs. All rights reserved. <a href="https://beechem.dev/very-good/" style="color: #00f2ff;">beechem.dev/very-good/</a>
+        &copy; Very Good Designs. All rights reserved. <a href="https://beechem.dev/very-good/" style="color: #fde68a;">beechem.dev/very-good/</a>
     </footer>
     <script>
     document.addEventListener('DOMContentLoaded', () => {

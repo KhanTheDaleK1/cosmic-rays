@@ -309,6 +309,20 @@ int main(int, char*[])
         std::cout << "[PASS] Test 11: Preset filtering by category verified." << std::endl;
     }
 
+    // Test 12: Advanced Preset Search & Keyword Filtering
+    {
+        auto searchResults = PresetManager::searchAndFilterFactoryPresets("Ambient", "Haze");
+        assert(searchResults.size() == 1);
+        assert(searchResults[0].name == "Ambient Haze");
+        assert(searchResults[0].category == "Ambient");
+
+        auto keywordOnly = PresetManager::searchAndFilterFactoryPresets("", "Glacial");
+        assert(keywordOnly.size() == 1);
+        assert(keywordOnly[0].name == "Glacial Drift");
+
+        std::cout << "[PASS] Test 12: PresetManager search and keyword filtering verified." << std::endl;
+    }
+
     std::cout << "ALL GRANULAR ENGINE UNIT TESTS PASSED SUCCESSFULLY!" << std::endl;
     return 0;
 }

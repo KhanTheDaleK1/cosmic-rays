@@ -1,29 +1,10 @@
-/*
-  ==============================================================================
-    Cosmic Rays - Granular Processor
-    Copyright (C) 2026 Very Good
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <https://www.fsf.org/licenses/>.
-  ==============================================================================
-*/
 #pragma once
-
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Version.h"
 #include "GranularEngine.h"
+#include "MidiLearnManager.h"
 
 class CosmicRaysAudioProcessor  : public juce::AudioProcessor
 {
@@ -58,7 +39,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     GranularEngine& getGranularEngine() { return granularEngine; }
-    void randomizeParameters(); // Added for dice feature
+    void randomizeParameters();
     void setTestRiffEnabled(bool on) noexcept { testRiffEnabled_.store(on, std::memory_order_relaxed); }
     bool isTestRiffEnabled() const noexcept { return testRiffEnabled_.load(std::memory_order_relaxed); }
 
@@ -66,6 +47,7 @@ public:
     juce::AudioVisualiserComponent visualiser;
     juce::UndoManager undoManager;
     juce::AudioProcessLoadMeasurer loadMeasurer;
+    MidiLearnManager midiLearnManager;
     double getCPUUsage() const { return loadMeasurer.getLoadAsPercentage(); }
 private:
     std::atomic<bool> testRiffEnabled_{false};

@@ -151,6 +151,20 @@ public:
         return favs;
     }
 
+    static juce::Array<PresetInfo> searchAndFilterFactoryPresets(const juce::String& categoryFilter = "", const juce::String& searchQuery = "")
+    {
+        auto all = getFactoryPresets();
+        juce::Array<PresetInfo> filtered;
+        for (const auto& p : all)
+        {
+            bool matchesCategory = categoryFilter.isEmpty() || categoryFilter == "All" || p.category.equalsIgnoreCase(categoryFilter);
+            bool matchesQuery = searchQuery.isEmpty() || p.name.containsIgnoreCase(searchQuery) || p.description.containsIgnoreCase(searchQuery);
+            if (matchesCategory && matchesQuery)
+                filtered.add(p);
+        }
+        return filtered;
+    }
+
     static juce::Array<PresetInfo> getFilteredFactoryPresets(const juce::String& categoryFilter = "")
     {
         auto all = getFactoryPresets();

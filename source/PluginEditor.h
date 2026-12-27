@@ -153,7 +153,7 @@ private:
     juce::Slider modRateSlider, modDepthSlider, spraySlider, spreadSlider;
     juce::Slider jitterSlider, revProbSlider, resonanceSlider;
     juce::ComboBox algoBox, looperModeBox, windowTypeBox, presetBox, categoryBox;
-    juce::GroupComponent looperBox, timeBox, shapeBox;
+    juce::GroupComponent looperBox, timeBox, shapeBox, grainBox, modBox;
     juce::TextButton helpButton, shiftButton, tapButton, looperRecButton, looperOdubButton, freezeButton; 
     juce::TextButton undoButton, redoButton, feedbackButton, testRiffButton, updateButton, panicButton;
     juce::TextButton diceButton; // Added for micro-preset dice randomization
@@ -178,6 +178,9 @@ private:
     std::unique_ptr<PresetManager> presetManager;
 
     void updatePresetList();
+    juce::TextEditor presetSearchBox;
+    juce::ComboBox presetCategoryFilterBox;
+    void filterPresetList();
 
     bool isFineMode = false;
     void updateLabels();

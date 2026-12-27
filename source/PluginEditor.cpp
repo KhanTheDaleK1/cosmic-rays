@@ -352,8 +352,9 @@ HelpComponent::HelpComponent(const juce::String& version) {
         "- SPREAD: Spatializes grains across field.\n"
         "- JITTER: Random pitch offsets.\n"
         "- REV PROB: Reverse grain probability.\n\n"
-        "=== BUY MY SON A COFFEE (PWYW) ===\n"
-        "Love Cosmic Rays? Support further development:\n"
+        "=== GUMROAD / TIP JAR (SUPPORT DEVELOPMENT) ===\n"
+        "Support indie audio development & future updates:\n"
+        "https://beechem.dev/cosmic-rays\n"
         "https://ko-fi.com/verygooddesigns\n"
         "====================================================";
     textEditor.setText(manual);
@@ -629,6 +630,10 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     addAndMakeVisible(filterVis); addAndMakeVisible(pitchVis); addAndMakeVisible(densityMeter); addAndMakeVisible(waveformVis); addAndMakeVisible(phosphorJack_); addChildComponent(helpOverlay); addChildComponent(updateOverlay);
     addAndMakeVisible(presetBox);
     presetBox.setLookAndFeel(&customLookAndFeel);
+    addAndMakeVisible(presetSearchBox);
+    presetSearchBox.setLookAndFeel(&customLookAndFeel);
+    addAndMakeVisible(presetCategoryFilterBox);
+    presetCategoryFilterBox.setLookAndFeel(&customLookAndFeel);
     addChildComponent(categoryBox); // Hidden; categories are grouped directly inside presetBox
 
     updatePresetList();
@@ -728,6 +733,13 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
     addAndMakeVisible (looperBox); looperBox.setText ("PHRASE LOOPER");
     looperBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFFCBD5E1));
     looperBox.setColour (juce::GroupComponent::outlineColourId, juce::Colour (0xFF475569));
+    addAndMakeVisible (grainBox); grainBox.setText ("GRAIN ENGINE");
+    grainBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFFCBD5E1));
+    grainBox.setColour (juce::GroupComponent::outlineColourId, juce::Colour (0xFF475569));
+    addAndMakeVisible (modBox); modBox.setText ("MODULATION");
+    modBox.setColour (juce::GroupComponent::textColourId, juce::Colour (0xFFCBD5E1));
+    modBox.setColour (juce::GroupComponent::outlineColourId, juce::Colour (0xFF475569));
+
     addAndMakeVisible (looperModeBox); looperModeBox.addItemList ({"ONLY", "PARA", "FX->LP", "LP->FX"}, 1);
     looperModeBox.setLookAndFeel(&customLookAndFeel);
     addAndMakeVisible (helpButton); helpButton.setButtonText ("?");
@@ -1380,9 +1392,41 @@ void CosmicRaysAudioProcessorEditor::updateLabels() {
 
 void CosmicRaysAudioProcessorEditor::updatePresetList()
 {
+    presetCategoryFilterBox.clear(juce::dontSendNotification);
+    presetCategoryFilterBox.addItem("All Categories", 1);
+    presetCategoryFilterBox.addItem("Ambient", 2);
+    presetCategoryFilterBox.addItem("Rhythmic", 3);
+    presetCategoryFilterBox.addItem("Experimental", 4);
+    presetCategoryFilterBox.addItem("Creative", 5);
+    presetCategoryFilterBox.addItem("Utility", 6);
+    presetCategoryFilterBox.setSelectedId(1, juce::dontSendNotification);
+
+    addAndMakeVisible(presetSearchBox);
+    presetSearchBox.setTextToShowWhenEmpty("Search presets...", juce::Colours::grey);
+    presetSearchBox.onTextChange = [this]() { filterPresetList(); };
+
+    addAndMakeVisible(presetCategoryFilterBox);
+    presetCategoryFilterBox.onChange = [this]() { filterPresetList(); };
+
+    filterPresetList();
+}
+
+void CosmicRaysAudioProcessorEditor::filterPresetList()
+{
     presetBox.clear(juce::dontSendNotification);
     auto* menu = presetBox.getRootMenu();
-    auto presets = PresetManager::getFactoryPresets();
+    
+    juce::String catFilter = "";
+    int selId = presetCategoryFilterBox.getSelectedId();
+    if (selId == 2) catFilter = "Ambient";
+    else if (selId == 3) catFilter = "Rhythmic";
+    else if (selId == 4) catFilter = "Experimental";
+    else if (selId == 5) catFilter = "Creative";
+    else if (selId == 6) catFilter = "Utility";
+
+    juce::String searchQuery = presetSearchBox.getText().trim();
+    auto presets = PresetManager::searchAndFilterFactoryPresets(catFilter, searchQuery);
+
     juce::String lastCategory;
     for (int i = 0; i < presets.size(); ++i) {
         if (presets[i].category != lastCategory) {
@@ -1403,7 +1447,7 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
         g.drawImageAt (plasticTexture, 0, 0);
     }
 
-    auto headerArea = bounds.removeFromTop (80.0f);
+    auto headerArea = bounds.removeFromTop (70.0f);
     // Subtle recessed header divider with signature 6-color lab trim
     const float stripeY = headerArea.getBottom() - 4.0f;
     const float stripeX = 16.0f;
@@ -1534,7 +1578,7 @@ void CosmicRaysAudioProcessorEditor::paint (juce::Graphics& g) {
 
 void CosmicRaysAudioProcessorEditor::resized() {
     auto area = getLocalBounds().reduced (22, 14); 
-    auto header = area.removeFromTop (80); 
+    auto header = area.removeFromTop (70); 
     auto footer = area.removeFromBottom (120);
     
     // 1. Header Buttons
@@ -1560,7 +1604,9 @@ void CosmicRaysAudioProcessorEditor::resized() {
     undoButton.setBounds (utilityRow.removeFromLeft (52).reduced (2, 4));
     redoButton.setBounds (utilityRow.removeFromLeft (52).reduced (2, 4));
     utilityRow.removeFromLeft(8);
-    presetBox.setBounds     (utilityRow.removeFromLeft (168).reduced (2, 4));
+    presetSearchBox.setBounds (utilityRow.removeFromLeft (120).reduced (2, 4));
+    presetCategoryFilterBox.setBounds (utilityRow.removeFromLeft (110).reduced (2, 4));
+    presetBox.setBounds     (utilityRow.removeFromLeft (138).reduced (2, 4));
     algoBox.setBounds       (utilityRow.removeFromLeft (134).reduced (2, 4));
     windowTypeBox.setBounds (utilityRow.removeFromLeft (90).reduced (2, 4));
     freezeButton.setBounds  (utilityRow.removeFromLeft (72).reduced (2, 4));
@@ -1581,8 +1627,8 @@ void CosmicRaysAudioProcessorEditor::resized() {
     };
     
     auto setupSliderInCol = [&](juce::Slider& s, juce::Label& l, juce::Rectangle<int> rect) {
-        s.setBounds (rect.withTrimmedBottom (28)); 
-        l.setBounds (rect.withTop (rect.getBottom() - 26));
+        s.setBounds (rect.withTrimmedBottom (32)); 
+        l.setBounds (rect.withTop (rect.getBottom() - 32));
     };
 
 
@@ -1647,22 +1693,31 @@ void CosmicRaysAudioProcessorEditor::resized() {
     auto footerRight = footer;
     setupSliderInCol(gainSlider, gainLabel, footerRight.removeFromRight(64).reduced(2, 2));
     
-    // 7 modulation/grain/filter knobs (42px each = 294px) leaving ~110px for KILL DRY / TRAILS / CLEAR
-    const int smallKnobW = 42;
-    setupSliderInCol(spreadSlider,    spreadLabel,    footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(spraySlider,     sprayLabel,     footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(revProbSlider,   revProbLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(jitterSlider,    jitterLabel,    footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(modDepthSlider,  modDepthLabel,  footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(modRateSlider,   modRateLabel,   footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    setupSliderInCol(resonanceSlider, resonanceLabel, footerRight.removeFromRight(smallKnobW).reduced(1, 8));
-    
-    auto globalRow = footerRight.reduced(4, 6);
-    const int rowH = globalRow.getHeight() / 3;
-    killDryButton.setBounds (globalRow.removeFromTop(rowH).reduced(1));
-    trailsButton.setBounds  (globalRow.removeFromTop(rowH).reduced(1));
-    panicButton.setBounds   (globalRow.reduced(2, 3));
+    // Global controls section (Kill Dry, Trails, Panic)
+    auto globalControlArea = footerRight.removeFromRight(80).reduced(4, 6);
+    const int rowH = globalControlArea.getHeight() / 3;
+    killDryButton.setBounds (globalControlArea.removeFromTop(rowH).reduced(1));
+    trailsButton.setBounds  (globalControlArea.removeFromTop(rowH).reduced(1));
+    panicButton.setBounds   (globalControlArea.reduced(2, 3));
 
-    helpOverlay.setBounds(getLocalBounds().reduced(40, 60));
-    updateOverlay.setBounds(getLocalBounds().reduced(100, 150));
+    // Resonance slider (un-grouped but polished)
+    const int smallKnobW = 44;
+    setupSliderInCol(resonanceSlider, resonanceLabel, footerRight.removeFromRight(smallKnobW).reduced(1, 8));
+
+    // Modulation Group
+    auto modArea = footerRight.removeFromRight(smallKnobW * 2 + 30).reduced(2, 2);
+    modBox.setBounds(modArea);
+    auto modInner = modArea.reduced(6, 12).withTrimmedTop(12);
+    setupSliderInCol(modRateSlider, modRateLabel, modInner.removeFromLeft(smallKnobW + 6).reduced(1, 2));
+    setupSliderInCol(modDepthSlider, modDepthLabel, modInner.removeFromLeft(smallKnobW + 6).reduced(1, 2));
+
+    // Grain Engine Group
+    auto grainArea = footerRight.reduced(2, 2);
+    grainBox.setBounds(grainArea);
+    auto grainInner = grainArea.reduced(6, 12).withTrimmedTop(12);
+    int gkWidth = grainInner.getWidth() / 4;
+    setupSliderInCol(jitterSlider, jitterLabel, grainInner.removeFromLeft(gkWidth).reduced(1, 2));
+    setupSliderInCol(revProbSlider, revProbLabel, grainInner.removeFromLeft(gkWidth).reduced(1, 2));
+    setupSliderInCol(spraySlider, sprayLabel, grainInner.removeFromLeft(gkWidth).reduced(1, 2));
+    setupSliderInCol(spreadSlider, spreadLabel, grainInner.reduced(1, 2));
 }
