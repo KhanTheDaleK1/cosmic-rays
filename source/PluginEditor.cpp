@@ -351,6 +351,8 @@ HelpComponent::HelpComponent(const juce::String& version) {
         "- SPREAD: Spatializes grains across field.\n"
         "- JITTER: Random pitch offsets.\n"
         "- REV PROB: Reverse grain probability.\n\n"
+        "3. PANIC BUTTON\n"
+        "- PANIC: Immediately resets engine state, clears looper, stops grains, and kills audio tails.\n\n"
         "=== GUMROAD / TIP JAR (SUPPORT DEVELOPMENT) ===\n"
         "Support indie audio development & future updates:\n"
         "https://beechem.dev/cosmic-rays\n"
@@ -650,7 +652,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
         l.setLookAndFeel(&customLookAndFeel);
         l.setText(text.toUpperCase(), juce::dontSendNotification);
         l.setJustificationType(juce::Justification::centred);
-        l.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        l.setFont(juce::FontOptions(9.0f, juce::Font::bold));
         l.setColour(juce::Label::textColourId, juce::Colour(0xFFF8FAFC));
     };
 
@@ -771,7 +773,7 @@ CosmicRaysAudioProcessorEditor::CosmicRaysAudioProcessorEditor (CosmicRaysAudioP
         audioProcessor.randomizeParameters();
     };
 
-    addAndMakeVisible (panicButton); panicButton.setButtonText ("CLEAR");
+    addAndMakeVisible (panicButton); panicButton.setButtonText ("PANIC");
     panicButton.setLookAndFeel(&customLookAndFeel);
     panicButton.setTooltip("Clear Phrase Looper, Freeze buffer, and lingering tails");
     panicButton.onClick = [this]() { audioProcessor.getGranularEngine().panic(); };
@@ -970,12 +972,12 @@ static void drawRoundScope(juce::Graphics& g, juce::Rectangle<float> bounds) {
 
     // 2. Inner Black Screen
     float screenRadius = fullRadius - bezelThickness;
-    g.setColour(C::scopeBg);
+    g.setColour(C::scopeBg.brighter(0.05f)); // Slightly lighter for contrast
     g.fillEllipse(centre.x - screenRadius, centre.y - screenRadius, screenRadius * 2.0f, screenRadius * 2.0f);
     
     // 3. Softer inner shadow for a natural glass edge
-    g.setColour(juce::Colours::black.withAlpha(0.45f));
-    g.drawEllipse(centre.x - screenRadius, centre.y - screenRadius, screenRadius * 2.0f, screenRadius * 2.0f, 2.0f);
+    g.setColour(juce::Colours::white.withAlpha(0.1f)); // Add slight highlight
+    g.drawEllipse(centre.x - screenRadius, centre.y - screenRadius, screenRadius * 2.0f, screenRadius * 2.0f, 1.0f);
 }
 
 void FilterVisualizer::paint(juce::Graphics& g) {
@@ -1728,5 +1730,5 @@ void CosmicRaysAudioProcessorEditor::resized() {
     setupSliderInCol(jitterSlider, jitterLabel, grainInner.removeFromLeft(gkWidth).reduced(1, 2));
     setupSliderInCol(revProbSlider, revProbLabel, grainInner.removeFromLeft(gkWidth).reduced(1, 2));
     setupSliderInCol(spraySlider, sprayLabel, grainInner.removeFromLeft(gkWidth).reduced(1, 2));
-    setupSliderInCol(spreadSlider, spreadLabel, grainInner.reduced(1, 2));
+    setupSliderInCol(spreadSlider, spreadLabel, grainInner.reduced(0, 2));
 }

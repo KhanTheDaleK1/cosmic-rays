@@ -79,8 +79,6 @@ target_include_directories(GranularEngineTests PRIVATE source)
 add_executable(EnginePanicTest
     tests/EnginePanicTest.cpp
     source/GranularEngine.cpp
-    source/PluginProcessor.cpp
-    source/PluginEditor.cpp
 )
 target_include_directories(EnginePanicTest PRIVATE source)
 target_link_libraries(EnginePanicTest PRIVATE
